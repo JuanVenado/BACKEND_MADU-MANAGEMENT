@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AuditoriaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\MovimientoController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\Api\PresentacionController;
 use App\Http\Controllers\Api\ProductoController;
 use App\Http\Controllers\Api\ProveedorController;
 use App\Http\Controllers\Api\UnidadController;
+use App\Http\Controllers\Api\UsuarioController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -25,4 +27,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('unidades', UnidadController::class)->parameters(['unidades' => 'unidad']);
     Route::apiResource('proveedores', ProveedorController::class)->parameters(['proveedores' => 'proveedor']);
     Route::apiResource('presentaciones', PresentacionController::class)->parameters(['presentaciones' => 'presentacion']);
+
+    Route::middleware(['active', 'role:administrador'])->group(function () {
+        Route::apiResource('usuarios', UsuarioController::class);
+        Route::apiResource('auditorias', AuditoriaController::class)->only(['index', 'show']);
+    });
 });

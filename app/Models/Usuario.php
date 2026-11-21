@@ -16,6 +16,7 @@ class Usuario extends Authenticatable
         'nombre',
         'password',
         'activo',
+        'rol_id',
     ];
 
     protected $hidden = [
@@ -33,6 +34,17 @@ class Usuario extends Authenticatable
     public function rol(): BelongsTo
     {
         return $this->belongsTo(Rol::class, 'rol_id');
+    }
+
+    public function actualizarDatos(array $datos): void
+    {
+        $this->getConnection()->transaction(function () use ($datos): void {
+            $this->update($datos);
+
+            if (! $this->activo || $this->wasChanged(['password', 'rol_id'])) {
+                $this->tokens()->delete();
+            }
+        });
     }
 
     public function movimientos()
