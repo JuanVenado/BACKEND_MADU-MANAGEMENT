@@ -54,9 +54,23 @@ class DatabaseSeeder extends Seeder
     {
         $role = Rol::firstOrCreate(['nombre' => $rol]);
 
-        return Usuario::firstOrCreate(
-            ['nombre' => $nombre],
-            ['password' => 'madu-local-2026', 'activo' => true, 'rol_id' => $role->id],
-        );
+        $perfil = [
+            'correo_institucional' => $nombre.'@madu.example',
+            'cargo' => $rol === 'administrador' ? 'Administración de prueba' : 'Inventario de prueba',
+        ];
+        $usuario = Usuario::where('nombre', $nombre)->first();
+
+        if ($usuario) {
+            $usuario->fill($perfil)->save();
+
+            return $usuario;
+        }
+
+        return Usuario::registrar($perfil + [
+            'nombre' => $nombre,
+            'password' => 'madu-local-2026',
+            'activo' => true,
+            'rol_id' => $role->id,
+        ]);
     }
 }

@@ -17,6 +17,9 @@ class Usuario extends Authenticatable
         'password',
         'activo',
         'rol_id',
+        'correo_institucional',
+        'cargo',
+        'telefono',
     ];
 
     protected $hidden = [
@@ -34,6 +37,25 @@ class Usuario extends Authenticatable
     public function rol(): BelongsTo
     {
         return $this->belongsTo(Rol::class, 'rol_id');
+    }
+
+    public static function registrar(array $datos): self
+    {
+        $usuario = new self($datos);
+
+        return $usuario->getConnection()->transaction(function () use ($usuario): self {
+            $usuario->save();
+
+            // La PK asignada por la base distingue incluso las altas simultáneas.
+            $usuario->id_colaborador = sprintf(
+                'USR-%s-%03d',
+                $usuario->created_at->format('Y'),
+                $usuario->getKey(),
+            );
+            $usuario->save();
+
+            return $usuario->refresh();
+        });
     }
 
     public function actualizarDatos(array $datos): void

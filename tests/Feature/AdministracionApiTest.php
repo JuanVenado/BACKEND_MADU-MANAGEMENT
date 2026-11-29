@@ -29,7 +29,14 @@ class AdministracionApiTest extends TestCase
         $admin = $this->usuario('administrador');
         Sanctum::actingAs($admin);
         $password = 'secreto-inicial';
-        $alta = $this->postJson('/api/usuarios', ['nombre' => 'nuevo', 'password' => $password])->assertCreated();
+        $datos = [
+            'nombre' => 'nuevo',
+            'password' => $password,
+            'cargo' => 'Pruebas',
+            'correo_institucional' => 'nuevo@madu.example',
+            'rol_id' => $admin->rol_id,
+        ];
+        $alta = $this->postJson('/api/usuarios', $datos)->assertCreated();
         $id = $alta->json('data.id');
         $usuario = Usuario::findOrFail($id);
         $this->assertNotSame($password, $usuario->password);
@@ -43,7 +50,7 @@ class AdministracionApiTest extends TestCase
         $this->getJson('/api/usuarios/'.$id)->assertOk()
             ->assertJsonPath('data.nombre', 'nuevo')->assertJsonMissingPath('data.password');
         $this->getJson('/api/usuarios/99999')->assertNotFound();
-        $this->postJson('/api/usuarios', ['nombre' => $admin->nombre, 'password' => $password])->assertBadRequest();
+        $this->postJson('/api/usuarios', ['nombre' => $admin->nombre] + $datos)->assertBadRequest();
         $this->patchJson('/api/usuarios/'.$id, ['nombre' => 'nuevo'])->assertOk();
         $this->assertSame($usuario->password, $usuario->fresh()->password);
 
