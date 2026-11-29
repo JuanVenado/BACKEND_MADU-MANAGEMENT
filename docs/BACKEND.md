@@ -12,7 +12,7 @@ Usa una versión de PHP compatible con [composer.json](../composer.json) y [comp
 2. Copia `.env.example` a `.env`. Configura `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD` para la base local.
 3. Ejecuta `php artisan key:generate` y `php artisan migrate`.
 4. Ejecuta `php artisan serve`. La URL base predeterminada es `http://127.0.0.1:8000/api`.
-5. Para probar el login, crea un usuario de desarrollo activo en `usuarios` mediante el modelo `App\Models\Usuario`. El modelo aplica hash al guardar la contraseña. El seeder predeterminado usa `App\Models\User`, mientras que el login de MADU consulta `App\Models\Usuario`.
+5. Para probar el login y el catálogo con datos de ejemplo, sigue la preparación de SQLite local indicada más abajo.
 
 ## Contrato HTTP
 
@@ -99,7 +99,7 @@ Consulta las [migraciones](../database/migrations), el [DER](DER.jpeg) y el [dic
 | Módulo | Estado al corte |
 | --- | --- |
 | Categorías, proveedores, presentaciones y unidades (MADU-12 a MADU-15) | En [PR #8](https://github.com/JuanVenado/BACKEND_MADU-MANAGEMENT/pull/8). Incluye listado, alta, detalle, edición y baja lógica bajo `/api/categorias`, `/api/proveedores`, `/api/presentaciones` y `/api/unidades`. Proveedores valida unicidad y formato del RFC de 12 o 13 caracteres. |
-| Administración de usuarios y consulta de auditorías (MADU-16 y MADU-17) | Implementación reportada en un worktree separado. Pendiente de verificar su publicación e integrar los permisos `administrar-usuarios` y `consultar-auditorias` con los roles de MADU-10. |
+| Administración de usuarios y consulta de auditorías (MADU-16 y MADU-17) | CRUD de usuarios y consulta paginada de auditorías con Sanctum y rol administrador activo. La desactivación de una cuenta y los cambios de contraseña o rol revocan sus tokens. |
 | Colección Postman (MADU-20) | En [PR #9](https://github.com/JuanVenado/BACKEND_MADU-MANAGEMENT/pull/9). Incluye prueba rápida, productos y movimientos. |
 
 Siguen pendientes la autorización por roles en las operaciones de inventario y la expiración de tokens por inactividad.
@@ -108,4 +108,29 @@ Siguen pendientes la autorización por roles en las operaciones de inventario y 
 
 - **PHPUnit.** Ejecuta `php artisan test --filter=Scrum8ApiTest`. [phpunit.xml](../phpunit.xml) usa SQLite en memoria para las pruebas.
 - **Postman o Newman.** Levanta Laravel con una base de prueba e importa `docs/MADU.postman_collection.json`. Configura `base_url` sin el sufijo `/api`, `usuario_nombre` y `usuario_password`. Configura los IDs de prueba de categoría, unidad, producto y presentación de catálogo. Ejecuta **Asignar presentación a producto** para guardar el ID de la asociación que se usa en **Movimientos**.
-- **Prueba rápida por CLI.** Ejecuta `npx newman run docs/MADU.postman_collection.json --folder "Prueba rápida" -e <entorno-local.json>`, usando un entorno local de Postman con las variables de prueba. El flujo comprueba token en login, acceso con token, rechazo `401` sin token y logout.
+- **Prueba rápida por CLI.** Ejecuta `npx newman run docs/MADU.postman_collection.json --folder "Prueba rápida" -e <entorno-local.json>`, usando un entorno local de Postman con las variables de prueba. El flujo comprueba token en login, acceso con token y rechazo `401` sin token. La carpeta Cierre de la colección completa incluye el logout.
+
+### Base SQLite de prueba (MADU-19)
+
+Desde la raíz, con PHP, Composer y Node disponibles:
+
+~~~powershell
+Copy-Item .env.example .env.testing -ErrorAction Stop
+New-Item -ItemType File -Path database/madu-testing.sqlite
+$env:DB_CONNECTION = 'sqlite'
+$env:DB_DATABASE = (Resolve-Path database/madu-testing.sqlite).Path
+$env:DB_URL = ''
+php artisan key:generate --env=testing
+php artisan migrate --seed --env=testing
+php artisan serve --env=testing --host=127.0.0.1 --port=8000
+~~~
+
+Si ya tienes un archivo .env.testing, conserva su configuración y utiliza una base SQLite de prueba dedicada. El seeder crea las cuentas admin-prueba (administrador) e inventario-prueba (inventario), ambas con la contraseña local madu-local-2026. Incluye categoría, unidad, presentación, proveedor y un producto relacionado, además de una entrada de auditoría.
+
+En otra terminal, ejecuta la colección completa sobre una base recién sembrada:
+
+~~~powershell
+npx newman run docs/MADU.postman_collection.json --env-var usuario_nombre=admin-prueba --env-var usuario_password=madu-local-2026 --env-var categoria_id=1 --env-var unidad_id=1 --env-var presentacion_id=1
+~~~
+
+Para repetir la colección sobre la misma base, pasa un producto_codigo distinto mediante --env-var. En una base que ya tenía registros, utiliza los IDs de la categoría, unidad y presentación sembradas.

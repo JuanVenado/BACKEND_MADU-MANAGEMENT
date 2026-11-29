@@ -2,7 +2,7 @@
   "info": {
     "name": "MADU · API REST",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "MADU-20. Rutas publicadas en main (c5e7657). Configura base_url sin /api y credenciales de prueba en un entorno local.\n\nPrueba rápida: ejecuta únicamente la carpeta Prueba rápida. Para operaciones de escritura, usa una base de prueba y completa los IDs de datos existentes. Ejecuta esas peticiones individualmente."
+    "description": "Configura base_url sin /api y usa las credenciales e IDs de una base local de prueba. La colección completa crea un producto, registra un movimiento y cierra la sesión. Consulta docs/BACKEND.md para preparar la base y correr Newman."
   },
   "auth": {
     "type": "bearer",
@@ -335,82 +335,6 @@
                 "auth": {
                   "type": "noauth"
                 }
-              },
-              "status": "Unauthorized",
-              "code": 401,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"data\": null,\n  \"message\": \"Autenticación requerida.\"\n}"
-            }
-          ]
-        },
-        {
-          "name": "Cerrar sesión",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/logout",
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "const payload = pm.response.json();",
-                  "pm.test(\"Contrato JSON\", () => { pm.expect(payload).to.include.all.keys(\"success\", \"data\", \"message\"); pm.expect(payload.success).to.eql(true); });",
-                  "if (pm.response.code === 200) pm.collectionVariables.unset(\"token\");"
-                ]
-              }
-            }
-          ],
-          "response": [
-            {
-              "name": "Cerrar sesión",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{base_url}}/api/logout",
-                "description": ""
-              },
-              "status": "OK",
-              "code": 200,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": null,\n  \"message\": \"Sesion cerrada\"\n}"
-            },
-            {
-              "name": "Sin token",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{base_url}}/api/logout",
-                "description": ""
               },
               "status": "Unauthorized",
               "code": 401,
@@ -1101,104 +1025,6 @@
               "body": "{\n  \"success\": false,\n  \"data\": null,\n  \"message\": \"Recurso no encontrado.\"\n}"
             }
           ]
-        },
-        {
-          "name": "Desactivar producto",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/productos/{{producto_id}}",
-            "description": "Desactiva el producto y conserva su historial de movimientos."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "const payload = pm.response.json();",
-                  "pm.test(\"Contrato JSON\", () => { pm.expect(payload).to.include.all.keys(\"success\", \"data\", \"message\"); pm.expect(payload.success).to.eql(true); });"
-                ]
-              }
-            }
-          ],
-          "response": [
-            {
-              "name": "Desactivar producto",
-              "originalRequest": {
-                "method": "DELETE",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{base_url}}/api/productos/{{producto_id}}",
-                "description": "Desactiva el producto y conserva su historial de movimientos."
-              },
-              "status": "OK",
-              "code": 200,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": true,\n  \"data\": null,\n  \"message\": \"Producto desactivado\"\n}"
-            },
-            {
-              "name": "Sin token",
-              "originalRequest": {
-                "method": "DELETE",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{base_url}}/api/productos/{{producto_id}}",
-                "description": "Desactiva el producto y conserva su historial de movimientos."
-              },
-              "status": "Unauthorized",
-              "code": 401,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"data\": null,\n  \"message\": \"Autenticación requerida.\"\n}"
-            },
-            {
-              "name": "Recurso inexistente",
-              "originalRequest": {
-                "method": "DELETE",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{base_url}}/api/productos/{{producto_id}}",
-                "description": "Desactiva el producto y conserva su historial de movimientos."
-              },
-              "status": "Not Found",
-              "code": 404,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"success\": false,\n  \"data\": null,\n  \"message\": \"Recurso no encontrado.\"\n}"
-            }
-          ]
         }
       ]
     },
@@ -1602,6 +1428,291 @@
                 }
               ],
               "body": "{\n  \"success\": false,\n  \"data\": null,\n  \"message\": \"Recurso no encontrado.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Usuarios y auditorías",
+      "item": [
+        {
+          "name": "Listar usuarios",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/usuarios"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Sin credenciales\", () => { pm.expect(pm.response.json().data[0]).not.to.have.any.keys(\"password\", \"token\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar auditorías paginadas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auditorias?per_page=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Paginación\", () => { const body = pm.response.json(); pm.expect(body.meta.per_page).to.eql(1); pm.expect(body.data).to.have.lengthOf(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar auditoría inexistente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auditorias/{{recurso_inexistente_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar auditorías sin token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auditorias",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cierre",
+      "item": [
+        {
+          "name": "Desactivar producto",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/productos/{{producto_id}}",
+            "description": "Desactiva el producto y conserva su historial de movimientos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"Contrato JSON\", () => { pm.expect(payload).to.include.all.keys(\"success\", \"data\", \"message\"); pm.expect(payload.success).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Desactivar producto",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/productos/{{producto_id}}",
+                "description": "Desactiva el producto y conserva su historial de movimientos."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": null,\n  \"message\": \"Producto desactivado\"\n}"
+            },
+            {
+              "name": "Sin token",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/productos/{{producto_id}}",
+                "description": "Desactiva el producto y conserva su historial de movimientos."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": null,\n  \"message\": \"Autenticación requerida.\"\n}"
+            },
+            {
+              "name": "Recurso inexistente",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/productos/{{producto_id}}",
+                "description": "Desactiva el producto y conserva su historial de movimientos."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": null,\n  \"message\": \"Recurso no encontrado.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cerrar sesión",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/logout",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"Contrato JSON\", () => { pm.expect(payload).to.include.all.keys(\"success\", \"data\", \"message\"); pm.expect(payload.success).to.eql(true); });",
+                  "if (pm.response.code === 200) pm.collectionVariables.unset(\"token\");"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Cerrar sesión",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/logout",
+                "description": ""
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": null,\n  \"message\": \"Sesion cerrada\"\n}"
+            },
+            {
+              "name": "Sin token",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/logout",
+                "description": ""
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": null,\n  \"message\": \"Autenticación requerida.\"\n}"
             }
           ]
         }

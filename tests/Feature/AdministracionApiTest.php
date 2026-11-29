@@ -53,7 +53,15 @@ class AdministracionApiTest extends TestCase
         $this->assertTrue(Hash::check('secreto-modificado', $usuario->fresh()->password));
         $this->assertSame(0, $usuario->tokens()->count());
 
-        $usuario->createToken('segundo');
+        $inventario = Rol::create(['nombre' => 'inventario']);
+        $this->patchJson('/api/usuarios/'.$id, ['rol_id' => $inventario->id + 100])->assertBadRequest();
+        $usuario->createToken('antes-del-cambio-de-rol');
+        $this->patchJson('/api/usuarios/'.$id, ['rol_id' => $inventario->id])->assertOk()
+            ->assertJsonPath('data.rol_id', $inventario->id);
+        $this->assertTrue($usuario->fresh()->rol->is($inventario));
+        $this->assertSame(0, $usuario->tokens()->count());
+
+        $usuario->createToken('antes-de-desactivar');
         $this->deleteJson('/api/usuarios/'.$id)->assertOk()->assertJsonPath('data', null);
         $this->assertDatabaseHas('usuarios', ['id' => $id, 'activo' => false]);
         $this->assertSame(0, $usuario->tokens()->count());
