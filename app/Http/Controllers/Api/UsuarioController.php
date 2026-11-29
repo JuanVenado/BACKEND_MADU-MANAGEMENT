@@ -20,9 +20,9 @@ class UsuarioController extends Controller
     {
         $datos = $request->validated();
         $datos['password'] = Hash::make($datos['password']);
-        $usuario = Usuario::create($datos);
+        $usuario = Usuario::registrar($datos);
 
-        return $this->response(new UsuarioResource($usuario->refresh()), 'Usuario creado', 201);
+        return $this->response(new UsuarioResource($usuario), 'Usuario creado', 201);
     }
 
     public function show(Usuario $usuario): JsonResponse

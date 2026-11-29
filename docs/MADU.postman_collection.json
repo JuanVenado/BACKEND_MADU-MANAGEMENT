@@ -74,9 +74,219 @@
       "key": "recurso_inexistente_id",
       "value": "2147483647",
       "type": "string"
+    },
+    {
+      "key": "usuario_correo_institucional",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
+    {
+      "name": "Login por correo e ID",
+      "item": [
+        {
+          "name": "Iniciar sesión por correo institucional",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo_institucional\": \"{{usuario_correo_institucional}}\",\n  \"password\": \"{{usuario_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Devuelve token sin contraseña\", () => { pm.expect(body.data.token).to.be.a(\"string\").and.not.empty; pm.expect(body.data.usuario).not.to.have.property(\"password\"); });",
+                  "pm.collectionVariables.set(\"token_perfil\", body.data.token);",
+                  "pm.test(\"Devuelve el número de usuario\", () => pm.expect(body.data.usuario.id_colaborador).to.match(/^USR-[0-9]{4}-[0-9]{3,}$/));",
+                  "pm.collectionVariables.set(\"usuario_id_colaborador\", body.data.usuario.id_colaborador);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cerrar sesión de correo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/logout",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_perfil}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.unset(\"token_perfil\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Iniciar sesión por número de usuario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_colaborador\": \"{{usuario_id_colaborador}}\",\n  \"password\": \"{{usuario_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Devuelve token sin contraseña\", () => { pm.expect(body.data.token).to.be.a(\"string\").and.not.empty; pm.expect(body.data.usuario).not.to.have.property(\"password\"); });",
+                  "pm.collectionVariables.set(\"token_perfil\", body.data.token);",
+                  "pm.test(\"Identifica la misma cuenta\", () => pm.expect(body.data.usuario.id_colaborador).to.eql(pm.collectionVariables.get(\"usuario_id_colaborador\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cerrar sesión de número de usuario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/logout",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_perfil}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.unset(\"token_perfil\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar identificadores ambiguos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{usuario_nombre}}\",\n  \"correo_institucional\": \"{{usuario_correo_institucional}}\",\n  \"password\": \"{{usuario_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Indica la ambigüedad\", () => pm.expect(pm.response.json().data.errors).to.have.property(\"identificador\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
     {
       "name": "Prueba rápida",
       "item": [

@@ -15,17 +15,25 @@ class AuthController extends Controller
     public function login(LoginRequest $request): JsonResponse
     {
         $credenciales = $request->validated();
-        $usuario = Usuario::where('nombre', $credenciales['nombre'])->first();
+        $campo = array_key_first(array_intersect_key($credenciales, array_flip(LoginRequest::IDENTIFICADORES)));
+        $identificador = match ($campo) {
+            'correo_institucional' => mb_strtolower($credenciales[$campo]),
+            'id_colaborador' => strtoupper($credenciales[$campo]),
+            default => $credenciales[$campo],
+        };
 
-        if (!$usuario || !Hash::check($credenciales['password'], $usuario->password)) {
+        $candidatos = Usuario::where($campo, $identificador)->limit(2)->get();
+        $usuario = $candidatos->count() === 1 ? $candidatos->first() : null;
+
+        if (! $usuario || ! Hash::check($credenciales['password'], $usuario->password)) {
             throw ValidationException::withMessages([
-                'nombre' => ['Las credenciales proporcionadas son incorrectas.'],
+                $campo => ['Las credenciales proporcionadas son incorrectas.'],
             ]);
         }
 
         if (!$usuario->activo) {
             throw ValidationException::withMessages([
-                'nombre' => ['El usuario se encuentra inactivo.'],
+                $campo => ['El usuario se encuentra inactivo.'],
             ]);
         }
 
