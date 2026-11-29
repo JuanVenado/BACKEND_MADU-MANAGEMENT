@@ -27,6 +27,7 @@ class Usuario extends Authenticatable
     ];
 
     protected $casts = [
+        'password_temporal_expira_en' => 'datetime',
         'activo' => 'boolean',
         'password' => 'hashed',
     ];
@@ -39,9 +40,12 @@ class Usuario extends Authenticatable
         return $this->belongsTo(Rol::class, 'rol_id');
     }
 
-    public static function registrar(array $datos): self
+    public static function registrar(array $datos, bool $passwordTemporal = false): self
     {
         $usuario = new self($datos);
+        if ($passwordTemporal) {
+            $usuario->password_temporal_expira_en = now()->addDay();
+        }
 
         return $usuario->getConnection()->transaction(function () use ($usuario): self {
             $usuario->save();
@@ -61,7 +65,11 @@ class Usuario extends Authenticatable
     public function actualizarDatos(array $datos): void
     {
         $this->getConnection()->transaction(function () use ($datos): void {
-            $this->update($datos);
+            if (isset($datos['password'])) {
+                $this->password_temporal_expira_en = null;
+            }
+
+            $this->fill($datos)->save();
 
             if (! $this->activo || $this->wasChanged(['password', 'rol_id'])) {
                 $this->tokens()->delete();
