@@ -2,24 +2,61 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\Auditoria;
+use App\Models\Categoria;
+use App\Models\Presentacion;
+use App\Models\Producto;
+use App\Models\ProductoPresentacion;
+use App\Models\Proveedor;
+use App\Models\Rol;
+use App\Models\Unidad;
+use App\Models\Usuario;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        if (! app()->environment(['local', 'testing']) || config('database.default') !== 'sqlite' || config('database.connections.sqlite.url')) {
+            throw new RuntimeException('Los datos de prueba requieren una base SQLite local.');
+        }
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        DB::transaction(function (): void {
+            $admin = $this->usuario('admin-prueba', 'administrador');
+            $this->usuario('inventario-prueba', 'inventario');
+
+            $categoria = Categoria::firstOrCreate(['nombre' => 'Ferretería de prueba']);
+            $unidad = Unidad::firstOrCreate(['nombre' => 'Pieza de prueba'], ['abreviatura' => 'pza']);
+            $presentacion = Presentacion::firstOrCreate(['nombre' => 'Caja de prueba']);
+            $proveedor = Proveedor::firstOrCreate(['rfc' => 'PRU240101AB1'], ['nombre' => 'Proveedor de prueba']);
+            $producto = Producto::firstOrCreate(
+                ['coding' => 'MADU-SEED-001'],
+                ['nombre' => 'Tornillo de prueba', 'unidad' => $unidad->id, 'categoria' => $categoria->id],
+            );
+
+            $producto->proveedores()->syncWithoutDetaching([$proveedor->id]);
+            ProductoPresentacion::firstOrCreate(
+                ['producto' => $producto->id, 'presentacion' => $presentacion->id],
+                ['factor_conversion' => 12],
+            );
+            Auditoria::firstOrCreate([
+                'operacion' => 'alta',
+                'usuario' => $admin->id,
+                'registro_afectado' => $producto->id,
+                'tabla_afectada' => 'productos',
+            ], ['fecha' => now()]);
+        });
+    }
+
+    private function usuario(string $nombre, string $rol): Usuario
+    {
+        $role = Rol::firstOrCreate(['nombre' => $rol]);
+
+        return Usuario::firstOrCreate(
+            ['nombre' => $nombre],
+            ['password' => 'madu-local-2026', 'activo' => true, 'rol_id' => $role->id],
+        );
     }
 }
