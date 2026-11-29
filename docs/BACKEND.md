@@ -23,9 +23,10 @@ Las respuestas incluyen `success`, `data` y `message`. Para los errores de valid
 | Código | Uso |
 | --- | --- |
 | `200` | Login, logout, consulta, edición o eliminación completada |
-| `201` | Producto o movimiento creado |
+| `201` | Usuario, producto o movimiento creado |
 | `400` | Datos inválidos, credenciales incorrectas, cuenta inactiva en el login o regla de inventario incumplida |
 | `401` | Falta un token válido en una ruta protegida |
+| `403` | Cuenta inactiva o rol no autorizado en una ruta protegida |
 | `404` | Recurso inexistente |
 | `405` | Método HTTP no habilitado para la ruta |
 | `500` | Error interno con mensaje genérico |
@@ -36,7 +37,7 @@ Los cuerpos y los parámetros se detallan debajo de la tabla. La fuente de las r
 
 | Método y ruta | Acceso | Operación |
 | --- | --- | --- |
-| `POST /api/login` | Público | Autentica con `nombre` y `password`. Devuelve `data.usuario` y `data.token`. |
+| `POST /api/login` | Público | Autentica con correo institucional, número de usuario o nombre heredado, y contraseña. Devuelve `data.usuario` y `data.token`. |
 | `POST /api/logout` | Token | Revoca el token actual. Devuelve `data: null`. |
 | `GET /api/productos` | Token | Lista productos sin paginación. |
 | `POST /api/productos` | Token | Crea un producto. |
@@ -47,6 +48,27 @@ Los cuerpos y los parámetros se detallan debajo de la tabla. La fuente de las r
 | `GET /api/movimientos` | Token | Lista movimientos sin paginación, con los más recientes primero. |
 | `POST /api/movimientos` | Token | Registra una entrada, salida o ajuste. |
 | `GET /api/movimientos/{id}` | Token | Consulta un movimiento. |
+
+
+### Perfil y login de usuarios (MADU-5)
+
+Envía `password` y exactamente uno de estos campos en `POST /api/login`:
+
+| Campo | Uso |
+| --- | --- |
+| `correo_institucional` | Correo sin distinción entre mayúsculas y minúsculas. |
+| `id_colaborador` | Número de usuario mostrado en el diseño, por ejemplo `USR-2026-001`. |
+| `nombre` | Identificador heredado para las cuentas y el frontend actuales. |
+
+El login sigue devolviendo `data.usuario` y `data.token`. Si faltan identificadores, hay varios campos de identificación (aunque alguno sea nulo o los valores apunten a la misma cuenta), las credenciales son incorrectas o la cuenta está inactiva, responde `400`. Las solicitudes con varios campos reciben `data.errors.identificador`. Un nombre heredado que coincide con más de una cuenta también se rechaza.
+
+`POST /api/usuarios` exige `nombre` completo, `cargo`, `correo_institucional`, `rol_id` existente y `password`. `telefono` admite omisión o `null`. El correo se guarda en minúsculas y es único. El backend genera `id_colaborador` con el año de alta y la clave primaria de la cuenta, con un mínimo de tres dígitos en el sufijo. El consecutivo es global y puede tener saltos. El ID permanece estable y cualquier envío de ese campo en alta o edición se rechaza.
+
+`PATCH /api/usuarios/{id}` aplica únicamente los campos enviados. Si se envían correo, cargo o rol, deben ser válidos. Los perfiles heredados conservan correo, cargo y teléfono nulos hasta que se completen. La migración solo les asigna su ID de colaborador, usando el año de creación registrado cuando está disponible. Las rutas de administración siguen exigiendo cuenta activa y rol administrador.
+
+El administrador sigue proporcionando la contraseña en el alta. La generación, entrega y cambio obligatorio de una contraseña temporal quedan pendientes de definición. Los recursos de usuarios y el objeto de usuario de login omiten contraseña y hash.
+
+Referencias de diseño: [Login](https://www.figma.com/design/QooH8XDGz8NV638pHfENwx/MADU_Project?node-id=10-72), [Nuevo usuario](https://www.figma.com/design/QooH8XDGz8NV638pHfENwx/MADU_Project?node-id=233-3857), [Gestión de usuarios](https://www.figma.com/design/QooH8XDGz8NV638pHfENwx/MADU_Project?node-id=236-3154).
 
 ### Producto
 
@@ -92,7 +114,7 @@ El servicio multiplica la cantidad por el factor vigente, redondea a dos decimal
 | `usuarios`, `movimientos`, `auditorias` | Autenticación de MADU, historial de inventario y almacenamiento de auditoría. |
 | `personal_access_tokens` | Tokens de Sanctum. |
 
-Consulta las [migraciones](../database/migrations), el [DER](DER.jpeg) y el [diccionario de datos](MADU%20-%20Diccionario%20de%20Datos.pdf).
+Consulta las [migraciones](../database/migrations), el [diagrama de usuarios actualizado](DER-USUARIOS.md), el [DER histórico](DER.jpeg) y el [diccionario de datos](MADU%20-%20Diccionario%20de%20Datos.pdf).
 
 ## Avance fuera de main
 
@@ -106,8 +128,8 @@ Siguen pendientes la autorización por roles en las operaciones de inventario y 
 
 ## Pruebas
 
-- **PHPUnit.** Ejecuta `php artisan test --filter=Scrum8ApiTest`. [phpunit.xml](../phpunit.xml) usa SQLite en memoria para las pruebas.
-- **Postman o Newman.** Levanta Laravel con una base de prueba e importa `docs/MADU.postman_collection.json`. Configura `base_url` sin el sufijo `/api`, `usuario_nombre` y `usuario_password`. Configura los IDs de prueba de categoría, unidad, producto y presentación de catálogo. Ejecuta **Asignar presentación a producto** para guardar el ID de la asociación que se usa en **Movimientos**.
+- **PHPUnit.** Ejecuta `php artisan test`. [phpunit.xml](../phpunit.xml) usa SQLite en memoria para las pruebas.
+- **Postman o Newman.** Levanta Laravel con una base de prueba e importa `docs/MADU.postman_collection.json`. Configura `base_url` sin el sufijo `/api`, `usuario_nombre` y `usuario_password`. Para la colección completa, proporciona también `usuario_correo_institucional`. Configura los IDs de prueba de categoría, unidad, producto y presentación de catálogo. Ejecuta **Asignar presentación a producto** para guardar el ID de la asociación que se usa en **Movimientos**.
 - **Prueba rápida por CLI.** Ejecuta `npx newman run docs/MADU.postman_collection.json --folder "Prueba rápida" -e <entorno-local.json>`, usando un entorno local de Postman con las variables de prueba. El flujo comprueba token en login, acceso con token y rechazo `401` sin token. La carpeta Cierre de la colección completa incluye el logout.
 
 ### Base SQLite de prueba (MADU-19)
@@ -130,7 +152,7 @@ Si ya tienes un archivo .env.testing, conserva su configuración y utiliza una b
 En otra terminal, ejecuta la colección completa sobre una base recién sembrada:
 
 ~~~powershell
-npx newman run docs/MADU.postman_collection.json --env-var usuario_nombre=admin-prueba --env-var usuario_password=madu-local-2026 --env-var categoria_id=1 --env-var unidad_id=1 --env-var presentacion_id=1
+npx newman run docs/MADU.postman_collection.json --env-var usuario_nombre=admin-prueba --env-var usuario_password=madu-local-2026 --env-var usuario_correo_institucional=admin-prueba@madu.example --env-var categoria_id=1 --env-var unidad_id=1 --env-var presentacion_id=1
 ~~~
 
 Para repetir la colección sobre la misma base, pasa un producto_codigo distinto mediante --env-var. En una base que ya tenía registros, utiliza los IDs de la categoría, unidad y presentación sembradas.
