@@ -20,12 +20,11 @@ class SaveUsuarioRequest extends FormRequest
     {
         $usuario = $this->route('usuario');
         $nombre = $this->isMethod('PATCH') ? ['sometimes', 'required'] : ['required'];
-        $password = $usuario ? ['sometimes', 'required'] : ['required'];
         $perfil = $usuario ? ['sometimes', 'required'] : ['required'];
 
         return [
             'nombre' => [...$nombre, 'string', 'max:255', Rule::unique('usuarios')->ignore($usuario?->getKey())],
-            'password' => [...$password, 'string', 'min:8', 'regex:/\A[^\x00]{1,72}\z/'],
+            'password' => ['sometimes', 'required', 'string', 'min:8', 'regex:/\A[^\x00]{1,72}\z/'],
             'rol_id' => [...$perfil, 'integer', Rule::exists('roles', 'id')],
             'correo_institucional' => [...$perfil, 'string', 'email', 'max:254', Rule::unique('usuarios')->ignore($usuario?->getKey())],
             'cargo' => [...$perfil, 'string', 'max:255'],

@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(
             fn (Request $request) => $request->is('api', 'api/*') ? null : '/login',
         );
+        $middleware->trimStrings(except: ['password_nueva', 'password_nueva_confirmation']);
         $middleware->alias([
             'active' => CheckActiveUser::class,
             'role' => CheckRole::class,

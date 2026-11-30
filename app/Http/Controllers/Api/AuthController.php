@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CambiarPasswordTemporalRequest;
 use App\Http\Requests\LoginRequest;
 use App\Models\Usuario;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,62 @@ class AuthController extends Controller
 {
     public function login(LoginRequest $request): JsonResponse
     {
+        $usuario = $this->verificarCredenciales($request->validated());
+
+        if ($usuario->password_temporal_expira_en !== null) {
+            $this->validarVigenciaTemporal($usuario);
+
+            return response()->json([
+                'success' => false,
+                'data' => ['requiere_cambio_password' => true],
+                'message' => 'Cambia la contraseña temporal para iniciar sesión.',
+            ], 403)->header('Cache-Control', 'no-store');
+        }
+
+        $token = $usuario->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'success' => true,
+            'data' => ['usuario' => $usuario->load('rol:id,nombre'), 'token' => $token],
+            'message' => 'Inicio de sesion exitoso',
+        ], 200);
+    }
+
+    public function cambiarPasswordTemporal(CambiarPasswordTemporalRequest $request): JsonResponse
+    {
         $credenciales = $request->validated();
+
+        (new Usuario)->getConnection()->transaction(function () use ($credenciales): void {
+            $usuario = $this->verificarCredenciales($credenciales, bloquear: true);
+
+            if ($usuario->password_temporal_expira_en === null) {
+                throw ValidationException::withMessages([
+                    'password' => ['La cuenta no tiene una contraseña temporal.'],
+                ]);
+            }
+
+            $this->validarVigenciaTemporal($usuario);
+            $usuario->actualizarDatos(['password' => Hash::make($credenciales['password_nueva'])]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => null,
+            'message' => 'Contraseña actualizada. Inicia sesión con la nueva contraseña.',
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    private function validarVigenciaTemporal(Usuario $usuario): void
+    {
+        if ($usuario->password_temporal_expira_en->lessThanOrEqualTo(now())) {
+            throw ValidationException::withMessages([
+                'password' => ['La contraseña temporal caducó. Contacta al administrador.'],
+            ]);
+        }
+    }
+
+    private function verificarCredenciales(array $credenciales, bool $bloquear = false): Usuario
+    {
         $campo = array_key_first(array_intersect_key($credenciales, array_flip(LoginRequest::IDENTIFICADORES)));
         $identificador = match ($campo) {
             'correo_institucional' => mb_strtolower($credenciales[$campo]),
@@ -22,7 +78,7 @@ class AuthController extends Controller
             default => $credenciales[$campo],
         };
 
-        $candidatos = Usuario::where($campo, $identificador)->limit(2)->get();
+        $candidatos = Usuario::where($campo, $identificador)->when($bloquear, fn ($query) => $query->lockForUpdate())->limit(2)->get();
         $usuario = $candidatos->count() === 1 ? $candidatos->first() : null;
 
         if (! $usuario || ! Hash::check($credenciales['password'], $usuario->password)) {
@@ -37,13 +93,7 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $usuario->createToken('auth_token')->plainTextToken;
-
-        return response()->json([
-            'success' => true,
-            'data' => ['usuario' => $usuario, 'token' => $token],
-            'message' => 'Inicio de sesion exitoso',
-        ], 200);
+        return $usuario;
     }
 
     public function logout(Request $request): JsonResponse

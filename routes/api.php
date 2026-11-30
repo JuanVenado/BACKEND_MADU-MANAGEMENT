@@ -13,6 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/cambiar-password-temporal', [AuthController::class, 'cambiarPasswordTemporal'])
+    ->middleware('throttle:5,1');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
@@ -29,6 +31,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('presentaciones', PresentacionController::class)->parameters(['presentaciones' => 'presentacion']);
 
     Route::middleware(['active', 'role:administrador'])->group(function () {
+        Route::get('/roles', [UsuarioController::class, 'roles']);
         Route::apiResource('usuarios', UsuarioController::class);
         Route::apiResource('auditorias', AuditoriaController::class)->only(['index', 'show']);
     });

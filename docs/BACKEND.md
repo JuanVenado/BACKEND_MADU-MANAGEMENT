@@ -156,3 +156,20 @@ npx newman run docs/MADU.postman_collection.json --env-var usuario_nombre=admin-
 ~~~
 
 Para repetir la colección sobre la misma base, pasa un producto_codigo distinto mediante --env-var. En una base que ya tenía registros, utiliza los IDs de la categoría, unidad y presentación sembradas.
+
+## Contraseña temporal
+
+En el alta administrativa `POST /api/usuarios`, omite `password` para generar una
+contraseña aleatoria con vigencia de 24 horas. La respuesta de alta devuelve
+`data.password_temporal` una sola vez y lleva `Cache-Control: no-store`. El
+frontend administrativo debe mostrarla en ese momento y evitar persistirla.
+Las altas que envían explícitamente `password` conservan el contrato anterior.
+
+Si el usuario presenta una contraseña temporal vigente en `POST /api/login`,
+la API responde `403` con `data.requiere_cambio_password = true` y sin token.
+El frontend puede enviar a `POST /api/cambiar-password-temporal` el mismo
+identificador de login, la contraseña temporal en `password`, y los campos
+`password_nueva` y `password_nueva_confirmation`. Tras un `200`, el usuario
+inicia sesión con la nueva contraseña. Esta operación admite cinco intentos
+por minuto. Si la contraseña temporal caduca, un administrador puede
+establecer una nueva contraseña mediante la edición de la cuenta.
