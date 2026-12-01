@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -99,12 +100,18 @@ class Usuario extends Authenticatable
         });
     }
 
-    public function movimientos()
+    /**
+     * @return HasMany<Movimiento, $this>
+     */
+    public function movimientos(): HasMany
     {
         return $this->hasMany(Movimiento::class, 'usuario');
     }
 
-    public function auditorias()
+    /**
+     * @return HasMany<Auditoria, $this>
+     */
+    public function auditorias(): HasMany
     {
         return $this->hasMany(Auditoria::class, 'usuario');
     }

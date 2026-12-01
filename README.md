@@ -42,7 +42,7 @@ El sistema sigue una arquitectura cliente-servidor de tres capas:
 
 El sistema prioriza las funcionalidades esenciales bajo criterios de aceptación estrictos:
 
-1. **Autenticación y Seguridad:** Acceso exclusivo para el usuario administrador mediante correo y contraseña con cifrado (Hash) y expiración de sesiones inactivas.
+1. **Autenticación y Seguridad:** Acceso con identificador y contraseña hasheada. El administrador gestiona cuentas con roles registrados; Laravel restringe las operaciones por rol. La expiración de sesiones inactivas permanece pendiente.
 2. **Catálogos y Productos:** Alta, consulta, edición y desactivación de productos, categorías, unidades de medida y proveedores (evitando duplicados).
 3. **Manejo de Presentaciones:** Equivalencias y conversiones controladas entre unidad base y presentaciones autorizadas (piezas, paquetes, cajas, etc.).
 4. **Control de Movimientos:**

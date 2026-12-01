@@ -112,6 +112,27 @@ class AdministracionApiTest extends TestCase
         $this->getJson('/api/auditorias')->assertForbidden();
     }
 
+    public function test_the_last_active_administrator_cannot_be_demoted_or_deactivated(): void
+    {
+        $admin = $this->usuario('administrador');
+        $inventario = Rol::create(['nombre' => 'inventario']);
+        Sanctum::actingAs($admin);
+
+        $mensaje = 'No puedes desactivar o degradar al último administrador activo.';
+        $this->patchJson('/api/usuarios/'.$admin->id, ['rol_id' => $inventario->id])
+            ->assertBadRequest()
+            ->assertJsonPath('data.errors.rol_id.0', $mensaje);
+        $this->deleteJson('/api/usuarios/'.$admin->id)
+            ->assertBadRequest()
+            ->assertJsonPath('data.errors.activo.0', $mensaje);
+
+        $this->assertDatabaseHas('usuarios', [
+            'id' => $admin->id,
+            'rol_id' => $admin->rol_id,
+            'activo' => true,
+        ]);
+    }
+
     private function usuario(string $rol, bool $activo = true): Usuario
     {
         return Usuario::create([
