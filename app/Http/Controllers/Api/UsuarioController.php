@@ -10,6 +10,7 @@ use App\Models\Usuario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class UsuarioController extends Controller
 {
@@ -50,6 +51,8 @@ class UsuarioController extends Controller
     public function update(SaveUsuarioRequest $request, Usuario $usuario): JsonResponse
     {
         $datos = $request->validated();
+        $this->asegurarAdministradorActivo($usuario, $datos);
+
         if (isset($datos['password'])) {
             $datos['password'] = Hash::make($datos['password']);
         }
@@ -61,9 +64,35 @@ class UsuarioController extends Controller
 
     public function destroy(Usuario $usuario): JsonResponse
     {
+        $this->asegurarAdministradorActivo($usuario, ['activo' => false]);
         $usuario->actualizarDatos(['activo' => false]);
 
         return $this->response(null, 'Usuario desactivado');
+    }
+
+    private function asegurarAdministradorActivo(Usuario $usuario, array $cambios): void
+    {
+        $administradorId = Rol::query()->where('nombre', 'administrador')->value('id');
+        $nuevoRolId = $cambios['rol_id'] ?? $usuario->rol_id;
+        $nuevoEstado = $cambios['activo'] ?? $usuario->activo;
+
+        if (
+            $administradorId !== null
+            && (int) $usuario->rol_id === (int) $administradorId
+            && $usuario->activo
+            && ((int) $nuevoRolId !== (int) $administradorId || ! $nuevoEstado)
+            && ! Usuario::query()
+                ->where('rol_id', $administradorId)
+                ->where('activo', true)
+                ->where('id', '!=', $usuario->getKey())
+                ->exists()
+        ) {
+            $campo = isset($cambios['activo']) && ! $cambios['activo'] ? 'activo' : 'rol_id';
+
+            throw ValidationException::withMessages([
+                $campo => ['No puedes desactivar o degradar al último administrador activo.'],
+            ]);
+        }
     }
 
     private function response(mixed $data, string $message, int $status = 200): JsonResponse

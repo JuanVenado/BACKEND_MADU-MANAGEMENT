@@ -17,7 +17,7 @@ class ProductoController extends Controller
 
     public function index(): JsonResponse
     {
-        $productos = Producto::with(self::RELACIONES)->get();
+        $productos = Producto::with([...self::RELACIONES, 'presentacionesAsignadas.presentacion'])->get();
 
         return response()->json([
             'success' => true,

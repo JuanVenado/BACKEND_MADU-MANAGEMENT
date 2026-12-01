@@ -6,6 +6,7 @@ use App\Models\Categoria;
 use App\Models\Presentacion;
 use App\Models\Producto;
 use App\Models\ProductoPresentacion;
+use App\Models\Rol;
 use App\Models\Unidad;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,6 +44,9 @@ class Scrum8ApiTest extends TestCase
         ]);
         $this->postJson('/api/movimientos', $payload + ['tipo' => 'salida', 'cantidad' => 3])
             ->assertBadRequest()->assertJsonStructure(['data' => ['errors' => ['cantidad']]]);
+        $this->assertDatabaseCount('movimientos', 1);
+        $this->getJson('/api/productos')->assertOk()->assertJsonPath('data.0.saldo_actual', '2.50');
+
         $this->postJson('/api/movimientos', $payload + ['tipo' => 'ajuste', 'cantidad' => -0.5, 'motivo' => 'Merma'])
             ->assertCreated()->assertJsonPath('data.saldo_anterior', '2.50')
             ->assertJsonPath('data.saldo_posterior', '2.00');
@@ -150,6 +154,27 @@ class Scrum8ApiTest extends TestCase
         $this->getJson($endpoint)->assertUnauthorized();
     }
 
+    public function test_administrators_can_create_and_read_catalog_records(): void
+    {
+        $this->authenticate();
+        $categoriaId = $this->postJson('/api/categorias', ['nombre' => 'Bebidas'])
+            ->assertCreated()->json('data.id');
+        $unidadId = $this->postJson('/api/unidades', ['nombre' => 'Pieza', 'abreviatura' => 'pz'])
+            ->assertCreated()->json('data.id');
+        $proveedorId = $this->postJson('/api/proveedores', [
+            'nombre' => 'Proveedor de prueba',
+            'rfc' => 'XAXX010101000',
+        ])->assertCreated()->json('data.id');
+        $presentacionId = $this->postJson('/api/presentaciones', ['nombre' => 'Caja'])
+            ->assertCreated()->json('data.id');
+
+        $this->getJson('/api/categorias')->assertOk()->assertJsonPath('data.0.id', $categoriaId);
+        $this->getJson('/api/unidades')->assertOk()->assertJsonPath('data.0.id', $unidadId);
+        $this->getJson('/api/proveedores')->assertOk()->assertJsonPath('data.0.id', $proveedorId);
+        $this->getJson('/api/presentaciones')->assertOk()->assertJsonPath('data.0.id', $presentacionId);
+        $this->assertDatabaseHas('proveedores', ['id' => $proveedorId, 'rfc' => 'XAXX010101000']);
+    }
+
     public function test_movimientos_only_expose_supported_actions(): void
     {
         $this->get('/api/productos')->assertUnauthorized()->assertJsonPath('success', false);
@@ -163,7 +188,8 @@ class Scrum8ApiTest extends TestCase
 
     private function authenticate(): void
     {
-        Usuario::create(['nombre' => 'operador', 'password' => 'password']);
+        $rol = Rol::firstOrCreate(['nombre' => 'administrador']);
+        Usuario::create(['nombre' => 'operador', 'password' => 'password', 'rol_id' => $rol->id]);
         $login = $this->postJson('/api/login', ['nombre' => 'operador', 'password' => 'password'])
             ->assertOk()->assertJsonPath('success', true);
 

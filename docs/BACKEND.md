@@ -18,7 +18,7 @@ Usa una versión de PHP compatible con [composer.json](../composer.json) y [comp
 
 Envía `Accept: application/json` y, cuando haya un cuerpo JSON, `Content-Type: application/json`. Extrae el token de `data.token` tras el login y envíalo como `Authorization: Bearer <token>` en las rutas protegidas. Sanctum emite un token personal. El logout revoca el token usado en esa petición.
 
-Las respuestas incluyen `success`, `data` y `message`. Para los errores de validación, `data.errors` agrupa los mensajes por campo.
+Las respuestas incluyen `success`, `data` y `message`. Para los errores de validación, `data.errors` agrupa los mensajes por campo. La sesión devuelve el rol relacionado en `data.usuario.rol` (`id` y `nombre`). El seeder local crea `administrador` e `inventario`; la tabla `roles` admite los perfiles definidos por el proyecto.
 
 | Código | Uso |
 | --- | --- |
@@ -39,15 +39,19 @@ Los cuerpos y los parámetros se detallan debajo de la tabla. La fuente de las r
 | --- | --- | --- |
 | `POST /api/login` | Público | Autentica con correo institucional, número de usuario o nombre heredado, y contraseña. Devuelve `data.usuario` y `data.token`. |
 | `POST /api/logout` | Token | Revoca el token actual. Devuelve `data: null`. |
-| `GET /api/productos` | Token | Lista productos sin paginación. |
-| `POST /api/productos` | Token | Crea un producto. |
-| `GET /api/productos/{id}` | Token | Consulta un producto. |
-| `PUT /api/productos/{id}`, `PATCH /api/productos/{id}` | Token | Edita un producto. Ambos métodos requieren los campos obligatorios. |
-| `DELETE /api/productos/{id}` | Token | Desactiva el producto y conserva su historial. |
-| `PUT /api/productos/{producto}/presentaciones/{presentacion}` | Token | Asigna una presentación al producto o actualiza su factor de conversión. |
-| `GET /api/movimientos` | Token | Lista movimientos sin paginación, con los más recientes primero. |
-| `POST /api/movimientos` | Token | Registra una entrada, salida o ajuste. |
-| `GET /api/movimientos/{id}` | Token | Consulta un movimiento. |
+| `GET /api/productos`, `GET /api/productos/{id}` | Token | Lista productos con saldo, stock mínimo y presentaciones activas/inactivas; consulta el detalle. |
+| `POST /api/productos`, `PUT/PATCH/DELETE /api/productos/{id}` | Administrador | Crea, edita y desactiva productos. |
+| `PUT /api/productos/{producto}/presentaciones/{presentacion}` | Administrador | Asigna una presentación o actualiza su factor de conversión. |
+| `GET /api/categorias`, `/api/unidades`, `/api/proveedores`, `/api/presentaciones` | Token | Consulta catálogos. |
+| `POST`, `PUT/PATCH`, `DELETE` en los recursos de catálogo | Administrador | Crea, edita y desactiva registros de catálogo. |
+| `GET /api/roles` | Administrador | Lista los roles disponibles para el alta y edición de usuarios. |
+| `GET /api/usuarios`, `GET /api/usuarios/{id}` | Administrador | Lista y consulta usuarios sin exponer contraseñas. |
+| `POST /api/usuarios` | Administrador | Da de alta un usuario con un `rol_id` existente y perfil validado; si omite `password`, genera una contraseña temporal de 24 horas. |
+| `PUT/PATCH /api/usuarios/{id}`, `DELETE /api/usuarios/{id}` | Administrador | Actualiza cuenta/rol o desactiva la cuenta y revoca sus tokens. No permite degradar al último administrador activo. |
+| `GET /api/movimientos`, `GET /api/movimientos/{id}` | Token | Consulta historial y saldos registrados. |
+| `POST /api/movimientos` | Token | Registra entrada o salida; solo administrador puede registrar ajustes. |
+
+Las rutas de consulta requieren token válido. El backend aplica permisos aunque se invoquen las rutas sin usar la interfaz; los usuarios sin rol administrador reciben `403` en administración de usuarios, cambios de productos/catálogos y ajustes.
 
 
 ### Perfil y login de usuarios (MADU-5)
@@ -62,11 +66,11 @@ Envía `password` y exactamente uno de estos campos en `POST /api/login`:
 
 El login sigue devolviendo `data.usuario` y `data.token`. Si faltan identificadores, hay varios campos de identificación (aunque alguno sea nulo o los valores apunten a la misma cuenta), las credenciales son incorrectas o la cuenta está inactiva, responde `400`. Las solicitudes con varios campos reciben `data.errors.identificador`. Un nombre heredado que coincide con más de una cuenta también se rechaza.
 
-`POST /api/usuarios` exige `nombre` completo, `cargo`, `correo_institucional`, `rol_id` existente y `password`. `telefono` admite omisión o `null`. El correo se guarda en minúsculas y es único. El backend genera `id_colaborador` con el año de alta y la clave primaria de la cuenta, con un mínimo de tres dígitos en el sufijo. El consecutivo es global y puede tener saltos. El ID permanece estable y cualquier envío de ese campo en alta o edición se rechaza.
+`POST /api/usuarios` exige `nombre` completo, `cargo`, `correo_institucional` y un `rol_id` existente. `password` es opcional: si se omite, el backend genera una contraseña temporal. `telefono` admite omisión o `null`. El correo se guarda en minúsculas y es único. El backend genera `id_colaborador` con el año de alta y la clave primaria de la cuenta, con un mínimo de tres dígitos en el sufijo. El consecutivo es global y puede tener saltos. El ID permanece estable y cualquier envío de ese campo en alta o edición se rechaza.
 
 `PATCH /api/usuarios/{id}` aplica únicamente los campos enviados. Si se envían correo, cargo o rol, deben ser válidos. Los perfiles heredados conservan correo, cargo y teléfono nulos hasta que se completen. La migración solo les asigna su ID de colaborador, usando el año de creación registrado cuando está disponible. Las rutas de administración siguen exigiendo cuenta activa y rol administrador.
 
-El administrador sigue proporcionando la contraseña en el alta. La generación, entrega y cambio obligatorio de una contraseña temporal quedan pendientes de definición. Los recursos de usuarios y el objeto de usuario de login omiten contraseña y hash.
+Los recursos de usuarios omiten contraseña y hash. El objeto de usuario de login incluye el nombre del rol; las rutas administrativas requieren una cuenta activa con el rol `administrador`.
 
 Referencias de diseño: [Login](https://www.figma.com/design/QooH8XDGz8NV638pHfENwx/MADU_Project?node-id=10-72), [Nuevo usuario](https://www.figma.com/design/QooH8XDGz8NV638pHfENwx/MADU_Project?node-id=233-3857), [Gestión de usuarios](https://www.figma.com/design/QooH8XDGz8NV638pHfENwx/MADU_Project?node-id=236-3154).
 
@@ -90,7 +94,7 @@ Para asignar una presentación envía `factor_conversion` en la ruta `PUT`. El f
 
 ### Movimiento
 
-Envía el ID de `producto` y el ID de la asociación `producto_presentacion` de ese producto. `cantidad` acepta hasta dos decimales y debe ser positiva en entradas y salidas. En ajustes puede ser positiva o negativa, debe ser distinta de cero y requiere `motivo`. `referencia` y `folio` son opcionales. Si omites el folio, se genera uno.
+Envía el ID de `producto` y el ID de la asociación `producto_presentacion` de ese producto. `cantidad` acepta hasta dos decimales y debe ser positiva en entradas y salidas. En ajustes puede ser positiva o negativa, debe ser distinta de cero y requiere `motivo`; solo un administrador puede registrarlo. `referencia` y `folio` son opcionales. Si omites el folio, se genera uno.
 
 ```json
 {
@@ -111,10 +115,16 @@ El servicio multiplica la cantidad por el factor vigente, redondea a dos decimal
 | `categorias`, `unidades`, `productos` | Cada producto referencia una categoría y una unidad. |
 | `proveedores`, `presentaciones` | Catálogos asociados a productos. |
 | `producto_proveedor`, `producto_presentacion` | Relaciones muchos a muchos. Los movimientos usan el ID de `producto_presentacion`. |
-| `usuarios`, `movimientos`, `auditorias` | Autenticación de MADU, historial de inventario y almacenamiento de auditoría. |
+| `roles`, `usuarios`, `movimientos`, `auditorias` | Perfiles de autorización, autenticación de MADU, historial de inventario y almacenamiento de auditoría. |
 | `personal_access_tokens` | Tokens de Sanctum. |
 
 Consulta las [migraciones](../database/migrations), el [diagrama de usuarios actualizado](DER-USUARIOS.md), el [DER histórico](DER.jpeg) y el [diccionario de datos](MADU%20-%20Diccionario%20de%20Datos.pdf).
+
+### Roles y alta inicial
+
+La relación entre usuarios y roles se almacena en `usuarios.rol_id`. El seeder local/de pruebas crea los roles `administrador` e `inventario`. En producción, verifica que existan los roles y una cuenta activa con rol `administrador` antes de habilitar las rutas administrativas; los roles nuevos se asignan por su `rol_id`.
+
+La API protege los permisos en servidor y revoca los tokens al cambiar el rol o desactivar a una persona. Tampoco permite desactivar o degradar al último administrador activo.
 
 ## Avance fuera de main
 
@@ -124,13 +134,28 @@ Consulta las [migraciones](../database/migrations), el [diagrama de usuarios act
 | Administración de usuarios y consulta de auditorías (MADU-16 y MADU-17) | CRUD de usuarios y consulta paginada de auditorías con Sanctum y rol administrador activo. La desactivación de una cuenta y los cambios de contraseña o rol revocan sus tokens. |
 | Colección Postman (MADU-20) | En [PR #9](https://github.com/JuanVenado/BACKEND_MADU-MANAGEMENT/pull/9). Incluye prueba rápida, productos y movimientos. |
 
-Siguen pendientes la autorización por roles en las operaciones de inventario y la expiración de tokens por inactividad.
+La expiración de tokens por inactividad y los reportes exportables siguen fuera de la integración implementada. La pantalla de reportes del frontend filtra el historial de movimientos y deriva alertas desde los endpoints existentes de productos y movimientos.
 
 ## Pruebas
 
 - **PHPUnit.** Ejecuta `php artisan test`. [phpunit.xml](../phpunit.xml) usa SQLite en memoria para las pruebas.
 - **Postman o Newman.** Levanta Laravel con una base de prueba e importa `docs/MADU.postman_collection.json`. Configura `base_url` sin el sufijo `/api`, `usuario_nombre` y `usuario_password`. Para la colección completa, proporciona también `usuario_correo_institucional`. Configura los IDs de prueba de categoría, unidad, producto y presentación de catálogo. Ejecuta **Asignar presentación a producto** para guardar el ID de la asociación que se usa en **Movimientos**.
 - **Prueba rápida por CLI.** Ejecuta `npx newman run docs/MADU.postman_collection.json --folder "Prueba rápida" -e <entorno-local.json>`, usando un entorno local de Postman con las variables de prueba. El flujo comprueba token en login, acceso con token y rechazo `401` sin token. La carpeta Cierre de la colección completa incluye el logout.
+
+### Matriz de alcance de Unidad 1 y evidencia
+
+Los diagramas [T08](MADU%20-%20DIAGRAMAS/T08.png) a [T14](MADU%20-%20DIAGRAMAS/T14.png) describen entradas, salidas, ajustes, proveedores, filtros, mínimos y reportes del MVP.
+
+| Flujo prioritario | Criterio observable | Evidencia automatizada | Verificación manual en frontend |
+| --- | --- | --- | --- |
+| Acceso y cierre | Login devuelve nombre, rol y token; logout revoca el token; recargar restaura la sesión de la pestaña. | `test_product_endpoints_and_logout_use_the_api_contract`; prueba `el acceso conserva el contrato` en `tests/api.test.js`. | Iniciar sesión con cuentas de prueba, recargar, cerrar sesión y verificar que vuelve al acceso. |
+| Alta y permisos por rol | Administrador crea y administra usuarios; usuarios sin rol administrador reciben `403` para administración. | `test_users_can_be_managed_by_an_active_administrator_without_exposing_credentials`; `test_administration_requires_authentication_and_denies_access_without_the_administrator_role`. | Crear usuario desde la pantalla administrativa; revisar el rol y comprobar que la cuenta no administradora no puede editar. |
+| Productos y catálogos | CRUD de administrador, consulta autenticada, mínimos y factores de conversión persistidos. | `test_product_presentations_convert_movements_and_expose_the_current_balance`; errores `400/401/403` en [api.test.js](../../FRONTED_MADU-MANAGEMENT/tests/api.test.js). | Crear categoría, unidad, presentación y producto; configurar mínimo/factor y recargar. |
+| Entrada y salida | Laravel calcula y devuelve saldos anterior/posterior usando el factor vigente; movimientos persisten en el historial. | `test_movimientos_update_the_balance_and_reject_invalid_stock_changes`; `test_product_presentations_convert_movements_and_expose_the_current_balance`. | Registrar entrada y salida, comparar el saldo devuelto con Productos y el historial tras recargar. |
+| Existencia insuficiente | La API responde `400`, no crea movimiento y conserva el saldo. | `test_movimientos_update_the_balance_and_reject_invalid_stock_changes` comprueba filas y saldo tras rechazar la salida. | Intentar una salida mayor al saldo y confirmar el error, saldo sin cambios y ausencia de un movimiento nuevo. |
+| Stock mínimo, filtros e historial | El saldo igual o menor al mínimo aparece como alerta; el historial combina tipo, búsqueda y fechas. | Pruebas de filtros en [inventario.test.js](../../FRONTED_MADU-MANAGEMENT/tests/inventario.test.js). | Igualar el mínimo al saldo y revisar alerta; filtrar historial por periodo y tipo. |
+
+Comandos de validación del frontend desde `FRONTED_MADU-MANAGEMENT`: `npm run lint`, `npm run build` y `node --test tests/*.test.js`. Adjunta resultados y capturas por flujo a MADU-21 a MADU-25 en Jira.
 
 ### Base SQLite de prueba (MADU-19)
 
