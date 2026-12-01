@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CambiarPasswordTemporalRequest;
 use App\Http\Requests\LoginRequest;
 use App\Models\Usuario;
+use App\Services\LoginSession;
+use App\Services\MfaChallenge;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -13,27 +15,27 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function login(LoginRequest $request): JsonResponse
+    public function login(LoginRequest $request, MfaChallenge $mfa): JsonResponse
     {
-        $usuario = $this->verificarCredenciales($request->validated());
+        return (new Usuario)->getConnection()->transaction(function () use ($request, $mfa): JsonResponse {
+            $usuario = $this->verificarCredenciales($request->validated(), bloquear: true);
 
-        if ($usuario->password_temporal_expira_en !== null) {
-            $this->validarVigenciaTemporal($usuario);
+            if ($usuario->password_temporal_expira_en !== null) {
+                $this->validarVigenciaTemporal($usuario);
 
-            return response()->json([
-                'success' => false,
-                'data' => ['requiere_cambio_password' => true],
-                'message' => 'Cambia la contraseña temporal para iniciar sesión.',
-            ], 403)->header('Cache-Control', 'no-store');
-        }
+                return response()->json([
+                    'success' => false,
+                    'data' => ['requiere_cambio_password' => true],
+                    'message' => 'Cambia la contraseña temporal para iniciar sesión.',
+                ], 403)->header('Cache-Control', 'no-store');
+            }
 
-        $token = $usuario->createToken('auth_token')->plainTextToken;
+            if ($usuario->mfa_confirmed_at !== null) {
+                return $mfa->issue($usuario);
+            }
 
-        return response()->json([
-            'success' => true,
-            'data' => ['usuario' => $usuario->load('rol:id,nombre'), 'token' => $token],
-            'message' => 'Inicio de sesion exitoso',
-        ], 200);
+            return LoginSession::issue($usuario);
+        }, 3);
     }
 
     public function cambiarPasswordTemporal(CambiarPasswordTemporalRequest $request): JsonResponse
