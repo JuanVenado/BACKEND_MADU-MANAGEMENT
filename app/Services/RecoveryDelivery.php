@@ -5,6 +5,7 @@ namespace App\Services;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mime\Address;
 use Throwable;
 
 class RecoveryDelivery
@@ -14,16 +15,22 @@ class RecoveryDelivery
         try {
             if ($channel === 'correo') {
                 $mailer = config('recovery.mailer');
+                $subject = 'Código de verificación MADU';
+                $body = "Tu código de MADU es {$code}. Úsalo dentro de los próximos diez minutos. No lo compartas.";
+                if ($mailer === 'resend') {
+                    return $this->sendResend($destination, $subject, $body);
+                }
+
                 $transport = config("mail.mailers.{$mailer}.transport");
 
                 // A mail transport that logs messages would expose the code.
-                if (! in_array($transport, ['smtp', 'ses', 'ses-v2', 'postmark', 'resend'], true)) {
+                if (! in_array($transport, ['smtp', 'ses', 'ses-v2', 'postmark'], true)) {
                     return false;
                 }
 
                 Mail::mailer($mailer)->raw(
-                    "Tu código de MADU es {$code}. Úsalo dentro de los próximos diez minutos. No lo compartas.",
-                    fn ($message) => $message->to($destination)->subject('Código de verificación MADU'),
+                    $body,
+                    fn ($message) => $message->to($destination)->subject($subject),
                 );
 
                 return true;
@@ -54,5 +61,25 @@ class RecoveryDelivery
 
             return false;
         }
+    }
+
+    private function sendResend(string $destination, string $subject, string $body): bool
+    {
+        $key = config('services.resend.key');
+        $sender = config('mail.from.address');
+        if (blank($key) || blank($sender)) {
+            return false;
+        }
+
+        $from = new Address($sender, config('mail.from.name') ?? '');
+        $response = Http::withToken($key)->acceptJson()->timeout(10)
+            ->post('https://api.resend.com/emails', [
+                'from' => $from->toString(),
+                'to' => [$destination],
+                'subject' => $subject,
+                'text' => $body,
+            ]);
+
+        return $response->successful() && filled($response->json('id'));
     }
 }
