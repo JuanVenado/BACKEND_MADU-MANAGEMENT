@@ -184,6 +184,54 @@ class PasswordRecoveryTest extends TestCase
         $this->assertTrue($delivery->send('correo', self::EMAIL, self::CODE));
     }
 
+    public function test_verify_sms_binds_the_provider_challenge_and_preserves_password_until_approved(): void
+    {
+        $user = $this->user();
+        $service = 'VA'.str_repeat('a', 32);
+        $contact = 'VE'.str_repeat('b', 32);
+        $reset = 'VE'.str_repeat('c', 32);
+        config([
+            'recovery.twilio.verify_service_sid' => $service,
+            'recovery.twilio.sid' => 'test-account',
+            'recovery.twilio.token' => 'test-token',
+        ]);
+        $startCount = 0;
+        Http::preventStrayRequests();
+        Http::fake(function ($request) use (&$startCount, $service, $contact, $reset) {
+            $base = "https://verify.twilio.com/v2/Services/{$service}";
+            if ($request->url() === "{$base}/Verifications") {
+                $this->assertSame(self::PHONE, $request['To']);
+                $this->assertSame('sms', $request['Channel']);
+                $this->assertNull($request->data()['CustomCode'] ?? null);
+
+                return Http::response(['status' => 'pending', 'sid' => $startCount++ === 0 ? $contact : $reset], 201);
+            }
+
+            $this->assertSame("{$base}/VerificationCheck", $request->url());
+            $this->assertSame($startCount === 1 ? $contact : $reset, $request['VerificationSid']);
+
+            return Http::response([
+                'status' => $request['Code'] === '081804' ? 'approved' : 'pending',
+                'sid' => $request['VerificationSid'],
+            ]);
+        });
+
+        $this->withToken($user->createToken('contact')->plainTextToken);
+        $this->postJson('/api/recuperacion/contactos', ['canal' => 'sms', 'password' => self::PASSWORD])
+            ->assertAccepted()->assertJsonPath('data', null);
+        $this->postJson('/api/recuperacion/contactos/confirmar', ['canal' => 'sms', 'codigo' => '081804'])
+            ->assertOk()->assertJsonPath('data.telefono_verificado', true);
+
+        $this->issue('sms');
+        $this->reset('sms', '000000')->assertBadRequest();
+        $this->reset('llamada', '081804')->assertBadRequest();
+        $this->assertTrue(Hash::check(self::PASSWORD, $user->fresh()->password));
+        $this->reset('sms', '081804')->assertOk()->assertJsonPath('data', null);
+        $this->reset('sms', '081804')->assertBadRequest();
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        Http::assertSentCount(5);
+    }
+
     private function user(): Usuario
     {
         return Usuario::create([

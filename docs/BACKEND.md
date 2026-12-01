@@ -238,3 +238,28 @@ Canales: `correo`, `sms`, `llamada`. Métodos: los mismos tres más `pregunta`. 
 2. Para correo, configura SMTP y `MAIL_FROM_ADDRESS` con el remitente del proveedor. `RECOVERY_MAILER=smtp` selecciona el transporte de recuperación. Para desarrollo se puede usar un buzón SMTP de pruebas como Mailpit.
 3. Para telefonía, configura `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM` y `TWILIO_VOICE_FROM` con remitentes autorizados y destino de prueba.
 4. Corre `php artisan test --filter=PasswordRecoveryTest` para verificar las cuatro vías con adaptadores simulados. Para evidenciar entrega real, repite cada vía con un buzón o número de prueba y documenta recepción y cambio, omitiendo códigos y datos de contacto.
+
+### Resend para una prueba local
+
+En `.env.testing`, reemplaza los valores de correo y elimina `MAIL_URL` si apunta a Mailpit. Conserva el `APP_KEY` y la configuración de base de datos del entorno local.
+
+```dotenv
+RECOVERY_MAILER=smtp
+MAIL_SCHEME=smtps
+MAIL_HOST=smtp.resend.com
+MAIL_PORT=465
+MAIL_USERNAME=resend
+MAIL_PASSWORD="re_REEMPLAZAR_CON_CLAVE_DE_ENVIO"
+MAIL_FROM_ADDRESS=onboarding@resend.dev
+MAIL_FROM_NAME="MADU"
+```
+
+Con el remitente de prueba, usa como destinatario el correo de tu propia cuenta de Resend. Para otros destinatarios, usa un remitente de un dominio verificado en Resend. Limpia la caché de configuración con `php artisan config:clear` y reinicia la API y el worker.
+
+Guarda las claves y tokens en el archivo local del entorno. El archivo versionado de referencia es `.env.example`.
+
+### Twilio Verify en modo Trial
+
+En `config/recovery.php`, la variable `TWILIO_VERIFY_SERVICE_SID` activa Verify para SMS y llamadas. Copia el identificador `VA...` de la URL que aparece en **Try out Verify** y configura `TWILIO_ACCOUNT_SID` y `TWILIO_AUTH_TOKEN`. Verify entrega un código estándar de seis dígitos al destinatario verificado en Twilio. El correo conserva sus ocho dígitos. Los números remitentes se usan únicamente con el adaptador anterior.
+
+Usa el mismo almacén de caché compartido para la API y el worker. Establece las variables en el entorno de ambos procesos, limpia la caché de configuración y reinícialos. Prueba primero el registro del teléfono en Configuración y después la recuperación sin sesión, con un código nuevo. Completa una operación por número antes de iniciar otra.

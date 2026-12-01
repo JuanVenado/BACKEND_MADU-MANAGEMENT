@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 
 class PasswordRecoveryController extends Controller
 {
-    private const CODE = ['required', 'string', 'regex:/\A[0-9]{8}\z/'];
+    private const CODE = ['required', 'string', 'regex:/\A(?:[0-9]{6}|[0-9]{8})\z/'];
 
     public function start(Request $request): JsonResponse
     {
