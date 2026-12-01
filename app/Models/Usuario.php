@@ -24,12 +24,26 @@ class Usuario extends Authenticatable
 
     protected $hidden = [
         'password',
+        'mfa_secret',
+        'mfa_confirmed_at',
+        'mfa_enrollment_expires_at',
+        'mfa_last_step',
+        'mfa_challenge_hash',
+        'mfa_challenge_expires_at',
+        'mfa_failures',
+        'mfa_retry_until',
     ];
 
     protected $casts = [
         'password_temporal_expira_en' => 'datetime',
         'activo' => 'boolean',
         'password' => 'hashed',
+        'mfa_secret' => 'encrypted',
+        'mfa_confirmed_at' => 'datetime',
+        'mfa_enrollment_expires_at' => 'datetime',
+        'mfa_last_step' => 'integer',
+        'mfa_challenge_expires_at' => 'datetime',
+        'mfa_retry_until' => 'datetime',
     ];
 
     /**
@@ -72,6 +86,14 @@ class Usuario extends Authenticatable
             $this->fill($datos)->save();
 
             if (! $this->activo || $this->wasChanged(['password', 'rol_id'])) {
+                $this->forceFill([
+                    'mfa_challenge_hash' => null,
+                    'mfa_challenge_expires_at' => null,
+                ]);
+                if ($this->mfa_confirmed_at === null) {
+                    $this->forceFill(['mfa_secret' => null, 'mfa_enrollment_expires_at' => null]);
+                }
+                $this->save();
                 $this->tokens()->delete();
             }
         });

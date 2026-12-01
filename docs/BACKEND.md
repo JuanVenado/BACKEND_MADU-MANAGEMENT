@@ -173,3 +173,19 @@ identificador de login, la contraseña temporal en `password`, y los campos
 inicia sesión con la nueva contraseña. Esta operación admite cinco intentos
 por minuto. Si la contraseña temporal caduca, un administrador puede
 establecer una nueva contraseña mediante la edición de la cuenta.
+
+## Verificación en dos pasos (MADU-28)
+
+Con una sesión activa, la pantalla **Configuración** permite iniciar el alta con la contraseña actual. En la app de autenticación, agrega una cuenta MADU basada en tiempo e introduce la clave manualmente. Confirma el alta con el código de seis dígitos. La confirmación revoca las sesiones anteriores. Usa el siguiente código del autenticador para el nuevo acceso.
+
+| Método y ruta | Entrada | Respuesta |
+| --- | --- | --- |
+| `GET /api/mfa` | Token de la sesión | `data.activo` |
+| `POST /api/mfa/configurar` | Token y `password` actual | `data.clave`, disponible durante el alta |
+| `POST /api/mfa/confirmar` | Token y `codigo` | `data.activo: true` y revocación de sesiones anteriores |
+| `POST /api/login` | Identificador y contraseña | Para cuentas con MFA, `202` con `data.requiere_mfa` y `data.desafio` |
+| `POST /api/mfa/verificar` | `desafio` y `codigo` como cadenas | `200` con el token de Sanctum y el perfil |
+
+El desafío vence en cinco minutos y se consume al verificar. El último intervalo TOTP aceptado se conserva para rechazar códigos reutilizados incluso con otro desafío. Cinco códigos rechazados dentro de la ventana bloquean la cuenta para este flujo durante cinco minutos. `410` pide reiniciar el acceso y `429` indica el límite de intentos.
+
+Laravel cifra la clave TOTP con `APP_KEY`. La clave se devuelve solamente en la respuesta del alta y queda fuera de las respuestas de perfil. Ejecuta `php artisan test --filter=MfaTest` para validar el flujo.
