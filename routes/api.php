@@ -7,17 +7,36 @@ use App\Http\Controllers\Api\PresentacionController;
 use App\Http\Controllers\Api\ProductoController;
 use App\Http\Controllers\Api\ProveedorController;
 use App\Http\Controllers\Api\UnidadController;
+use App\Http\Controllers\Api\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
-    Route::apiResource('productos', ProductoController::class);
-    Route::put('/productos/{producto}/presentaciones/{presentacion}', [ProductoController::class, 'guardarPresentacion']);
+
+    Route::get('/productos', [ProductoController::class, 'index']);
+    Route::get('/productos/{producto}', [ProductoController::class, 'show']);
+    Route::apiResource('categorias', CategoriaController::class)->only(['index', 'show'])->parameters(['categorias' => 'categoria']);
+    Route::apiResource('unidades', UnidadController::class)->only(['index', 'show'])->parameters(['unidades' => 'unidad']);
+    Route::apiResource('proveedores', ProveedorController::class)->only(['index', 'show'])->parameters(['proveedores' => 'proveedor']);
+    Route::apiResource('presentaciones', PresentacionController::class)->only(['index', 'show'])->parameters(['presentaciones' => 'presentacion']);
+
     Route::apiResource('movimientos', MovimientoController::class)->only(['index', 'store', 'show']);
-    Route::apiResource('categorias', CategoriaController::class)->parameters(['categorias' => 'categoria']);
-    Route::apiResource('unidades', UnidadController::class)->parameters(['unidades' => 'unidad']);
-    Route::apiResource('proveedores', ProveedorController::class)->parameters(['proveedores' => 'proveedor']);
-    Route::apiResource('presentaciones', PresentacionController::class)->parameters(['presentaciones' => 'presentacion']);
+
+    Route::middleware('can:administrar-usuarios')->group(function () {
+        Route::apiResource('usuarios', UsuarioController::class)->only(['index', 'store', 'update', 'destroy']);
+    });
+
+    Route::middleware('can:administrar-catalogos')->group(function () {
+        Route::post('/productos', [ProductoController::class, 'store']);
+        Route::put('/productos/{producto}', [ProductoController::class, 'update']);
+        Route::patch('/productos/{producto}', [ProductoController::class, 'update']);
+        Route::delete('/productos/{producto}', [ProductoController::class, 'destroy']);
+        Route::put('/productos/{producto}/presentaciones/{presentacion}', [ProductoController::class, 'guardarPresentacion']);
+        Route::apiResource('categorias', CategoriaController::class)->except(['index', 'show'])->parameters(['categorias' => 'categoria']);
+        Route::apiResource('unidades', UnidadController::class)->except(['index', 'show'])->parameters(['unidades' => 'unidad']);
+        Route::apiResource('proveedores', ProveedorController::class)->except(['index', 'show'])->parameters(['proveedores' => 'proveedor']);
+        Route::apiResource('presentaciones', PresentacionController::class)->except(['index', 'show'])->parameters(['presentaciones' => 'presentacion']);
+    });
 });

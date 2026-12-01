@@ -6,6 +6,11 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreMovimientoRequest extends FormRequest
 {
+    public function authorize(): bool
+    {
+        return $this->input('tipo') !== 'ajuste' || $this->user()?->isAdministrador() === true;
+    }
+
     public function rules(): array
     {
         return [
