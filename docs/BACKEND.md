@@ -238,3 +238,9 @@ Canales: `correo`, `sms`, `llamada`. Métodos: los mismos tres más `pregunta`. 
 2. Para correo, configura SMTP y `MAIL_FROM_ADDRESS` con el remitente del proveedor. `RECOVERY_MAILER=smtp` selecciona el transporte de recuperación. Para desarrollo se puede usar un buzón SMTP de pruebas como Mailpit.
 3. Para telefonía, configura `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM` y `TWILIO_VOICE_FROM` con remitentes autorizados y destino de prueba.
 4. Corre `php artisan test --filter=PasswordRecoveryTest` para verificar las cuatro vías con adaptadores simulados. Para evidenciar entrega real, repite cada vía con un buzón o número de prueba y documenta recepción y cambio, omitiendo códigos y datos de contacto.
+
+### Twilio Verify en modo Trial
+
+En `config/recovery.php`, la variable `TWILIO_VERIFY_SERVICE_SID` activa Verify para SMS y llamadas. Copia el identificador `VA...` de la URL que aparece en **Try out Verify** y configura `TWILIO_ACCOUNT_SID` y `TWILIO_AUTH_TOKEN`. Verify entrega un código estándar de seis dígitos al destinatario verificado en Twilio. El correo conserva sus ocho dígitos. Los números remitentes se usan únicamente con el adaptador anterior.
+
+Usa el mismo almacén de caché compartido para la API y el worker. Establece las variables en el entorno de ambos procesos, limpia la caché de configuración y reinícialos. Prueba primero el registro del teléfono en Configuración y después la recuperación sin sesión, con un código nuevo. Completa una operación por número antes de iniciar otra.

@@ -18,7 +18,7 @@ class PasswordRecovery
 
     private const ATTEMPTS = 5;
 
-    public function __construct(private RecoveryDelivery $delivery) {}
+    public function __construct(private RecoveryDelivery $delivery, private VerifyRecovery $verify) {}
 
     public function settings(Usuario $user): array
     {
@@ -37,7 +37,7 @@ class PasswordRecovery
     public function startContact(Usuario $user, string $channel, string $password): void
     {
         $code = $this->newCode();
-        $destination = $this->withUser($user, function (Usuario $locked) use ($channel, $password, $code): string {
+        $destination = $this->withUser($user, function (Usuario $locked) use ($channel, $password, $code): ?string {
             $this->requirePassword($locked, $password);
             $destination = $this->destination($locked, $channel);
             if ($destination === null) {
@@ -47,7 +47,7 @@ class PasswordRecovery
             $state = $locked->recuperacion ?? [];
             $type = $this->type($channel);
             $purpose = "contact.{$type}";
-            $challenge = $this->newChallenge($locked, $purpose, $destination, $code, $state['contact'][$type] ?? []);
+            $challenge = $this->newChallenge($locked, $channel, $purpose, $destination, $code, $state['contact'][$type] ?? []);
             if ($challenge === null) {
                 throw ValidationException::withMessages(['canal' => 'Espera antes de solicitar otro código de verificación.']);
             }
@@ -55,10 +55,10 @@ class PasswordRecovery
             $state['contact'][$type] = $challenge;
             $locked->forceFill(['recuperacion' => $state])->save();
 
-            return $destination;
+            return isset($challenge['verify_sid']) ? null : $destination;
         });
 
-        if (! $this->delivery->send($channel, $destination, $code)) {
+        if ($destination !== null && ! $this->delivery->send($channel, $destination, $code)) {
             throw ValidationException::withMessages(['canal' => 'No se pudo enviar el código. Intenta más tarde.']);
         }
     }
@@ -122,7 +122,7 @@ class PasswordRecovery
                 return null;
             }
 
-            $challenge = $this->newChallenge($user, "reset.{$method}", $destination, $code, $state['reset'] ?? []);
+            $challenge = $this->newChallenge($user, $channel, "reset.{$method}", $destination, $code, $state['reset'] ?? []);
             if ($challenge === null) {
                 return null;
             }
@@ -130,7 +130,7 @@ class PasswordRecovery
             $state['reset'] = $challenge;
             $user->forceFill(['recuperacion' => $state])->save();
 
-            return $destination;
+            return isset($challenge['verify_sid']) ? null : $destination;
         }, 3);
 
         if ($destination !== null) {
@@ -160,6 +160,11 @@ class PasswordRecovery
             }
 
             if (Hash::check($newPassword, $user->password)) {
+                if (isset($state['reset']['verify_sid'])) {
+                    unset($state['reset']);
+                    $user->forceFill(['recuperacion' => $state])->save();
+                }
+
                 return 'same';
             }
 
@@ -227,7 +232,7 @@ class PasswordRecovery
         return (string) random_int(10000000, 99999999);
     }
 
-    private function newChallenge(Usuario $user, string $purpose, string $destination, string $code, array $current): ?array
+    private function newChallenge(Usuario $user, string $channel, string $purpose, string $destination, string $code, array $current): ?array
     {
         $now = now()->timestamp;
         $inProgress = ($current['expires'] ?? 0) > $now;
@@ -235,12 +240,24 @@ class PasswordRecovery
             return null;
         }
 
-        return [
+        $challenge = [
             'digest' => $this->digest($user, $purpose, $destination, $code),
             'issued' => $now,
             'expires' => $inProgress ? $current['expires'] : $now + self::LIFETIME,
             'attempts' => $inProgress ? $current['attempts'] : 0,
         ];
+
+        if ($this->verify->enabled($channel)) {
+            $scope = $this->digest($user, $purpose, $destination, 'verify');
+            $sid = $this->verify->start($channel, $destination, $scope);
+            if ($sid === null) {
+                return null;
+            }
+            $challenge['verify_sid'] = $sid;
+            $challenge['digest'] = $scope;
+        }
+
+        return $challenge;
     }
 
     private function checkCode(Usuario $user, string $purpose, string $destination, string $code, array &$challenge): bool
@@ -250,6 +267,13 @@ class PasswordRecovery
         }
 
         $challenge['attempts']++;
+
+        if (isset($challenge['verify_sid'])) {
+            $scope = $this->digest($user, $purpose, $destination, 'verify');
+
+            return hash_equals($challenge['digest'], $scope)
+                && $this->verify->check($destination, $scope, $challenge['verify_sid'], $code);
+        }
 
         return hash_equals($challenge['digest'], $this->digest($user, $purpose, $destination, $code));
     }
