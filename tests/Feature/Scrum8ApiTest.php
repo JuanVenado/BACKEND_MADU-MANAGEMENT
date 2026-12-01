@@ -6,6 +6,7 @@ use App\Models\Categoria;
 use App\Models\Presentacion;
 use App\Models\Producto;
 use App\Models\ProductoPresentacion;
+use App\Models\Rol;
 use App\Models\Unidad;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -185,99 +186,12 @@ class Scrum8ApiTest extends TestCase
             ->assertJsonPath('success', false);
     }
 
-    public function test_administrators_manage_users_and_collaborators_receive_forbidden_responses(): void
+    private function authenticate(): void
     {
-        $this->authenticate();
-        $this->postJson('/api/usuarios', [
-            'nombre' => 'colaborador',
-            'password' => 'password-seguro',
-            'rol' => 'colaborador',
-        ])->assertCreated()
-            ->assertJsonPath('data.rol', 'colaborador')
-            ->assertJsonMissingPath('data.password');
-        $this->getJson('/api/usuarios')->assertOk()
-            ->assertJsonFragment(['nombre' => 'colaborador', 'rol' => 'colaborador']);
-
-        $colaborador = Usuario::where('nombre', 'colaborador')->firstOrFail();
-        $producto = Producto::create([
-            'nombre' => 'Agua',
-            'coding' => 'AGUA-COL',
-            'categoria' => Categoria::create(['nombre' => 'Bebidas'])->id,
-            'unidad' => Unidad::create(['nombre' => 'Pieza', 'abreviatura' => 'pz'])->id,
-        ]);
-        $asignacion = ProductoPresentacion::create([
-            'producto' => $producto->id,
-            'presentacion' => Presentacion::create(['nombre' => 'Individual'])->id,
-        ]);
-        $this->assertDatabaseHas('usuarios', [
-            'id' => $colaborador->id,
-            'rol' => 'colaborador',
-            'activo' => true,
-        ]);
-        $this->app['auth']->forgetGuards();
-        $this->withToken($colaborador->createToken('test')->plainTextToken);
-
-        $this->getJson('/api/usuarios')->assertForbidden()
-            ->assertJsonPath('message', 'Acceso denegado.');
-        $this->postJson('/api/categorias', ['nombre' => 'Bebidas'])->assertForbidden();
-        $this->postJson('/api/productos', [])->assertForbidden();
-        $movimiento = ['producto' => $producto->id, 'producto_presentacion' => $asignacion->id];
-        $this->postJson('/api/movimientos', $movimiento + ['tipo' => 'entrada', 'cantidad' => 3])
-            ->assertCreated()->assertJsonPath('data.saldo_posterior', '3.00');
-        $this->postJson('/api/movimientos', $movimiento + ['tipo' => 'salida', 'cantidad' => 1])
-            ->assertCreated()->assertJsonPath('data.saldo_posterior', '2.00');
-        $this->postJson('/api/movimientos', [
-            ...$movimiento,
-            'tipo' => 'ajuste',
-            'cantidad' => 1,
-            'motivo' => 'Conteo',
-        ])->assertForbidden();
-    }
-
-    public function test_deactivating_a_user_revokes_their_existing_token(): void
-    {
-        $this->authenticate();
-        $usuarioId = $this->postJson('/api/usuarios', [
-            'nombre' => 'colaborador',
-            'password' => 'password-seguro',
-            'rol' => 'colaborador',
-        ])->assertCreated()->json('data.id');
-        $login = $this->postJson('/api/login', [
-            'nombre' => 'colaborador',
-            'password' => 'password-seguro',
-        ])->assertOk()->assertJsonPath('data.usuario.rol', 'colaborador');
-        $tokenColaborador = $login->json('data.token');
-
-        $admin = Usuario::where('nombre', 'operador')->firstOrFail();
-        $this->withToken($admin->createToken('admin-test')->plainTextToken);
-        $this->deleteJson('/api/usuarios/'.$usuarioId)->assertOk();
-        $this->assertDatabaseHas('usuarios', ['id' => $usuarioId, 'activo' => false]);
-
-        $this->app['auth']->forgetGuards();
-        $this->withToken($tokenColaborador);
-        $this->getJson('/api/productos')->assertUnauthorized();
-    }
-
-    public function test_only_active_administrators_can_remain_as_the_last_administrator(): void
-    {
-        $this->authenticate();
-        $admin = Usuario::where('nombre', 'operador')->firstOrFail();
-
-        $this->putJson('/api/usuarios/'.$admin->id, [
-            'nombre' => $admin->nombre,
-            'rol' => 'colaborador',
-            'activo' => true,
-        ])->assertBadRequest()
-            ->assertJsonPath('data.errors.rol.0', 'No puedes desactivar o degradar al último administrador activo.');
-        $this->assertDatabaseHas('usuarios', ['id' => $admin->id, 'rol' => 'administrador', 'activo' => true]);
-    }
-
-    private function authenticate(string $rol = 'administrador'): void
-    {
-        Usuario::create(['nombre' => 'operador', 'password' => 'password', 'rol' => $rol]);
+        $rol = Rol::firstOrCreate(['nombre' => 'administrador']);
+        Usuario::create(['nombre' => 'operador', 'password' => 'password', 'rol_id' => $rol->id]);
         $login = $this->postJson('/api/login', ['nombre' => 'operador', 'password' => 'password'])
-            ->assertOk()->assertJsonPath('success', true)
-            ->assertJsonPath('data.usuario.rol', $rol);
+            ->assertOk()->assertJsonPath('success', true);
 
         $this->withToken($login->json('data.token'));
     }

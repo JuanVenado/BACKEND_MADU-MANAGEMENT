@@ -4,86 +4,99 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveUsuarioRequest;
+use App\Http\Resources\UsuarioResource;
+use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class UsuarioController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json([
-            'success' => true,
-            'data' => Usuario::query()->orderBy('nombre')->get(),
-            'message' => 'Lista de usuarios',
-        ]);
+        return $this->response(UsuarioResource::collection(Usuario::query()->orderBy('id')->get()), 'Lista de usuarios');
+    }
+
+    public function roles(): JsonResponse
+    {
+        return $this->response(Rol::query()->orderBy('nombre')->get(['id', 'nombre']), 'Lista de roles');
     }
 
     public function store(SaveUsuarioRequest $request): JsonResponse
     {
-        $usuario = Usuario::create($request->validated());
+        $datos = $request->validated();
+        $temporal = isset($datos['password']) ? null : Str::random(32);
+        $datos['password'] = Hash::make($datos['password'] ?? $temporal);
+        $usuario = Usuario::registrar($datos, $temporal !== null);
+        $recurso = new UsuarioResource($usuario);
 
-        return response()->json([
-            'success' => true,
-            'data' => $usuario->refresh(),
-            'message' => 'Usuario creado',
-        ], 201);
+        if ($temporal === null) {
+            return $this->response($recurso, 'Usuario creado', 201);
+        }
+
+        return $this->response(
+            $recurso->resolve($request) + ['password_temporal' => $temporal],
+            'Usuario creado',
+            201,
+        )->header('Cache-Control', 'no-store');
+    }
+
+    public function show(Usuario $usuario): JsonResponse
+    {
+        return $this->response(new UsuarioResource($usuario), 'Usuario obtenido');
     }
 
     public function update(SaveUsuarioRequest $request, Usuario $usuario): JsonResponse
     {
         $datos = $request->validated();
         $this->asegurarAdministradorActivo($usuario, $datos);
-        $rolAnterior = $usuario->rol;
-        $usuario->update($datos);
 
-        if (
-            $rolAnterior !== $usuario->rol
-            || array_key_exists('password', $datos)
-            || (array_key_exists('activo', $datos) && ! $usuario->activo)
-        ) {
-            $usuario->tokens()->delete();
+        if (isset($datos['password'])) {
+            $datos['password'] = Hash::make($datos['password']);
         }
 
-        return response()->json([
-            'success' => true,
-            'data' => $usuario->refresh(),
-            'message' => 'Usuario actualizado',
-        ]);
+        $usuario->actualizarDatos($datos);
+
+        return $this->response(new UsuarioResource($usuario), 'Usuario actualizado');
     }
 
-    public function destroy(Usuario $usuario, Request $request): JsonResponse
+    public function destroy(Usuario $usuario): JsonResponse
     {
         $this->asegurarAdministradorActivo($usuario, ['activo' => false]);
-        $usuario->update(['activo' => false]);
-        $usuario->tokens()->delete();
+        $usuario->actualizarDatos(['activo' => false]);
 
-        return response()->json([
-            'success' => true,
-            'data' => null,
-            'message' => 'Usuario desactivado',
-        ]);
+        return $this->response(null, 'Usuario desactivado');
     }
 
     private function asegurarAdministradorActivo(Usuario $usuario, array $cambios): void
     {
-        $nuevoRol = $cambios['rol'] ?? $usuario->rol;
+        $administradorId = Rol::query()->where('nombre', 'administrador')->value('id');
+        $nuevoRolId = $cambios['rol_id'] ?? $usuario->rol_id;
         $nuevoEstado = $cambios['activo'] ?? $usuario->activo;
 
         if (
-            $usuario->isAdministrador()
+            $administradorId !== null
+            && (int) $usuario->rol_id === (int) $administradorId
             && $usuario->activo
-            && ($nuevoRol !== 'administrador' || ! $nuevoEstado)
+            && ((int) $nuevoRolId !== (int) $administradorId || ! $nuevoEstado)
             && ! Usuario::query()
-                ->where('rol', 'administrador')
+                ->where('rol_id', $administradorId)
                 ->where('activo', true)
                 ->where('id', '!=', $usuario->getKey())
                 ->exists()
         ) {
+            $campo = isset($cambios['activo']) && ! $cambios['activo'] ? 'activo' : 'rol_id';
+
             throw ValidationException::withMessages([
-                'rol' => ['No puedes desactivar o degradar al último administrador activo.'],
+                $campo => ['No puedes desactivar o degradar al último administrador activo.'],
             ]);
         }
+    }
+
+    private function response(mixed $data, string $message, int $status = 200): JsonResponse
+    {
+        return response()->json(['success' => true, 'data' => $data, 'message' => $message], $status);
     }
 }

@@ -12,7 +12,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('usuarios', function (Blueprint $table) {
-            $table->string('rol', 30)->default('colaborador')->after('password');
+            $table->foreignId('rol_id')
+                ->nullable()
+                ->constrained('roles')
+                ->restrictOnDelete();
         });
     }
 
@@ -22,7 +25,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('usuarios', function (Blueprint $table) {
-            $table->dropColumn('rol');
+            $table->dropConstrainedForeignId('rol_id');
         });
     }
 };
