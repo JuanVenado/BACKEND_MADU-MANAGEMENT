@@ -100,3 +100,7 @@ Consulta la [guía del backend y sus APIs](docs/BACKEND.md) y el resto de la [do
 Link de figma:
 
 https://www.figma.com/design/QooH8XDGz8NV638pHfENwx/MADU_Project?node-id=0-1&p=f&t=720wSZl1C4youkem-0
+
+## Despliegue
+
+Consulta la [guía de despliegue en DigitalOcean](docs/DIGITALOCEAN.md) para publicar React y Laravel con MySQL en una red privada.
