@@ -26,6 +26,7 @@ class Usuario extends Authenticatable
     protected $hidden = [
         'password',
         'mfa_secret',
+        'recuperacion',
         'mfa_confirmed_at',
         'mfa_enrollment_expires_at',
         'mfa_last_step',
@@ -40,6 +41,7 @@ class Usuario extends Authenticatable
         'activo' => 'boolean',
         'password' => 'hashed',
         'mfa_secret' => 'encrypted',
+        'recuperacion' => 'encrypted:array',
         'mfa_confirmed_at' => 'datetime',
         'mfa_enrollment_expires_at' => 'datetime',
         'mfa_last_step' => 'integer',
@@ -84,7 +86,11 @@ class Usuario extends Authenticatable
                 $this->password_temporal_expira_en = null;
             }
 
-            $this->fill($datos)->save();
+            $this->fill($datos);
+            if ($this->isDirty(['correo_institucional', 'telefono'])) {
+                $this->invalidarContactosDeRecuperacion();
+            }
+            $this->save();
 
             if (! $this->activo || $this->wasChanged(['password', 'rol_id'])) {
                 $this->forceFill([
@@ -98,6 +104,23 @@ class Usuario extends Authenticatable
                 $this->tokens()->delete();
             }
         });
+    }
+
+    private function invalidarContactosDeRecuperacion(): void
+    {
+        // Read under the same user lock held by contact verification and recovery.
+        $state = $this->newQuery()->lockForUpdate()->findOrFail($this->getKey())->recuperacion;
+        if ($state === null) {
+            return;
+        }
+        if ($this->isDirty('correo_institucional')) {
+            unset($state['verified']['correo'], $state['contact']['correo'], $state['answer']);
+        }
+        if ($this->isDirty('telefono')) {
+            unset($state['verified']['telefono'], $state['contact']['telefono']);
+        }
+        unset($state['reset']);
+        $this->forceFill(['recuperacion' => $state]);
     }
 
     /**

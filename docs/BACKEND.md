@@ -214,3 +214,27 @@ Con una sesión activa, la pantalla **Configuración** permite iniciar el alta c
 El desafío vence en cinco minutos y se consume al verificar. El último intervalo TOTP aceptado se conserva para rechazar códigos reutilizados incluso con otro desafío. Cinco códigos rechazados dentro de la ventana bloquean la cuenta para este flujo durante cinco minutos. `410` pide reiniciar el acceso y `429` indica el límite de intentos.
 
 Laravel cifra la clave TOTP con `APP_KEY`. La clave se devuelve solamente en la respuesta del alta y queda fuera de las respuestas de perfil. Ejecuta `php artisan test --filter=MfaTest` para validar el flujo.
+
+## Recuperación de contraseña (MADU-30)
+
+Desde **Configuración**, el usuario verifica los contactos registrados en su perfil con su contraseña actual y el código recibido. Los teléfonos usan formato internacional E.164, por ejemplo `+525512345678`. Se puede verificar el número por SMS o por llamada. La pregunta secreta requiere correo verificado y se guarda con hash.
+
+Desde **Acceso → ¿Olvidaste tu contraseña?**, usa el correo institucional para identificar la cuenta. El código se envía al contacto previamente verificado del método elegido. La vía de pregunta exige tanto la respuesta como el código enviado al correo. El código caduca a los diez minutos, se consume al cambiar la contraseña y tiene un máximo de cinco intentos. Un reenvío se admite después de un minuto y conserva el límite y el vencimiento originales. Se revocan las sesiones anteriores y el MFA sigue activo si ya estaba habilitado.
+
+| Método y ruta | Entrada |
+| --- | --- |
+| `GET /api/recuperacion/configuracion` | Token de sesión |
+| `POST /api/recuperacion/contactos` | Token, `canal` y `password` actual |
+| `POST /api/recuperacion/contactos/confirmar` | Token, `canal` y `codigo` |
+| `PUT /api/recuperacion/pregunta` | Token, `password` actual y `respuesta` |
+| `POST /api/recuperacion/solicitar` | `correo` y `metodo`; la respuesta es genérica |
+| `POST /api/recuperacion/restablecer` | `correo`, `metodo`, `codigo`, `password_nueva`, `password_nueva_confirmation` y `respuesta` solo para `pregunta` |
+
+Canales: `correo`, `sms`, `llamada`. Métodos: los mismos tres más `pregunta`. En todos los casos envía el código de ocho dígitos como cadena.
+
+### Configuración y verificación
+
+1. Configura `APP_KEY`, aplica `php artisan migrate` y deja corriendo `php artisan queue:work database` para procesar las solicitudes de recuperación.
+2. Para correo, configura SMTP y `MAIL_FROM_ADDRESS` con el remitente del proveedor. `RECOVERY_MAILER=smtp` selecciona el transporte de recuperación. Para desarrollo se puede usar un buzón SMTP de pruebas como Mailpit.
+3. Para telefonía, configura `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM` y `TWILIO_VOICE_FROM` con remitentes autorizados y destino de prueba.
+4. Corre `php artisan test --filter=PasswordRecoveryTest` para verificar las cuatro vías con adaptadores simulados. Para evidenciar entrega real, repite cada vía con un buzón o número de prueba y documenta recepción y cambio, omitiendo códigos y datos de contacto.

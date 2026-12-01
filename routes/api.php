@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\MfaController;
 use App\Http\Controllers\Api\MovimientoController;
+use App\Http\Controllers\Api\PasswordRecoveryController;
 use App\Http\Controllers\Api\PresentacionController;
 use App\Http\Controllers\Api\ProductoController;
 use App\Http\Controllers\Api\ProveedorController;
@@ -18,6 +19,11 @@ Route::post('/mfa/verificar', [MfaController::class, 'verify'])->middleware('thr
 Route::post('/cambiar-password-temporal', [AuthController::class, 'cambiarPasswordTemporal'])
     ->middleware('throttle:5,1');
 
+Route::prefix('recuperacion')->group(function () {
+    Route::post('/solicitar', [PasswordRecoveryController::class, 'start'])->middleware('throttle:6,1,recuperacion-solicitar');
+    Route::post('/restablecer', [PasswordRecoveryController::class, 'reset'])->middleware('throttle:15,1,recuperacion-restablecer');
+});
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
@@ -26,6 +32,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::middleware('active')->group(function () {
+        Route::get('/recuperacion/configuracion', [PasswordRecoveryController::class, 'settings']);
+        Route::post('/recuperacion/contactos', [PasswordRecoveryController::class, 'startContact'])->middleware('throttle:5,1');
+        Route::post('/recuperacion/contactos/confirmar', [PasswordRecoveryController::class, 'confirmContact'])->middleware('throttle:10,1');
+        Route::put('/recuperacion/pregunta', [PasswordRecoveryController::class, 'saveQuestion'])->middleware('throttle:5,1');
+
         Route::get('/mfa', [MfaController::class, 'status']);
         Route::post('/mfa/configurar', [MfaController::class, 'setup'])->middleware('throttle:5,1');
         Route::post('/mfa/confirmar', [MfaController::class, 'confirm'])->middleware('throttle:5,1');
