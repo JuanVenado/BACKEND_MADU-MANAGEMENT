@@ -260,6 +260,16 @@ php artisan serve --env=testing --host=127.0.0.1 --port=8000
 
 Si ya tienes un archivo .env.testing, conserva su configuración y utiliza una base SQLite de prueba dedicada. El seeder crea las cuentas admin-prueba (administrador) e inventario-prueba (inventario), ambas con la contraseña local madu-local-2026. Incluye categoría, unidad, presentación, proveedor y un producto relacionado, además de una entrada de auditoría.
 
+Para crear o recuperar únicamente el administrador local, sin eliminar los datos de inventario, ejecuta:
+
+```bash
+php artisan migrate
+php artisan db:seed --class=AdminLocalSeeder
+```
+
+Acceso local: `admin-prueba@madu.example` (o `admin-prueba`), contraseña `madu-local-2026`. El seeder restaura la cuenta de prueba a su rol activo de administrador, con contraseña permanente, y limpia su configuración MFA y de recuperación. Revoca sus tokens si modifica la cuenta. Puede repetirse sin duplicar usuarios. Solo admite SQLite en los ambientes local y testing; nunca se ejecuta en producción.
+
+
 En otra terminal, ejecuta la colección completa sobre una base recién sembrada:
 
 ~~~powershell

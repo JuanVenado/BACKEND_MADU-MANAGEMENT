@@ -24,7 +24,8 @@ class DatabaseSeeder extends Seeder
         }
 
         DB::transaction(function (): void {
-            $admin = $this->usuario('admin-prueba', 'administrador');
+            $this->call(AdminLocalSeeder::class);
+            $admin = Usuario::where('correo_institucional', 'admin-prueba@madu.example')->firstOrFail();
             $this->usuario('inventario-prueba', 'inventario');
 
             $categoria = Categoria::firstOrCreate(['nombre' => 'Ferretería de prueba']);
