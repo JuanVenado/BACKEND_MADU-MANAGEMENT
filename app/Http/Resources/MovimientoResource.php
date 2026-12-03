@@ -9,6 +9,9 @@ class MovimientoResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $producto = $this->resource->getRelation('producto');
+        $asignacion = $this->resource->getRelation('productoPresentacion');
+
         return [
             'id' => $this->id,
             'folio' => $this->folio,
@@ -19,7 +22,14 @@ class MovimientoResource extends JsonResource
             'saldo_posterior' => $this->saldo_posterior,
             'motivo' => $this->motivo,
             'referencia' => $this->referencia,
-            'producto' => $this->resource->getRelation('producto')?->nombre,
+            'producto' => $producto?->nombre,
+            'producto_id' => $producto?->id,
+            'coding' => $producto?->coding,
+            'unidad_id' => $producto?->unidad,
+            'unidad' => $producto?->unidadRel?->abreviatura,
+            'producto_presentacion_id' => $asignacion?->id,
+            'presentacion_id' => $asignacion?->presentacion,
+            'presentacion' => $asignacion?->getRelation('presentacion')?->nombre,
             'usuario' => $this->resource->getRelation('usuario')?->nombre,
             'fecha' => $this->created_at?->toDateTimeString(),
         ];
