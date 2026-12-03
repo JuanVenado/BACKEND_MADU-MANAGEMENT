@@ -13,7 +13,7 @@ use Illuminate\Http\JsonResponse;
 
 class ProductoController extends Controller
 {
-    private const array RELACIONES = ['categoriaRel', 'unidadRel', 'ultimoMovimiento'];
+    private const array RELACIONES = ['categoriaRel', 'unidadRel', 'ultimoMovimiento', 'proveedores'];
 
     public function index(): JsonResponse
     {

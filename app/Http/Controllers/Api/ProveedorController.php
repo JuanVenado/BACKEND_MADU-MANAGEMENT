@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveProveedorRequest;
+use App\Http\Resources\ProveedorResource;
 use App\Models\Proveedor;
 use Illuminate\Http\JsonResponse;
 
@@ -33,7 +34,7 @@ class ProveedorController extends Controller
     {
         return response()->json([
             'success' => true,
-            'data' => $proveedor,
+            'data' => new ProveedorResource($proveedor->load('productos.categoriaRel', 'productos.unidadRel', 'productos.ultimoMovimiento')),
             'message' => 'Registro de proveedor obtenido',
         ]);
     }

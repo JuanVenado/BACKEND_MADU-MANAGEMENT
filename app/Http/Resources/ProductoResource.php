@@ -22,6 +22,7 @@ class ProductoResource extends JsonResource
             'stock_min' => $this->stock_min,
             'saldo_actual' => $this->ultimoMovimiento?->saldo_posterior ?? '0.00',
             'presentaciones' => ProductoPresentacionResource::collection($this->whenLoaded('presentacionesAsignadas')),
+            'proveedores' => ProveedorResource::collection($this->whenLoaded('proveedores')),
             'created_at' => $this->created_at?->toDateTimeString(),
         ];
     }
