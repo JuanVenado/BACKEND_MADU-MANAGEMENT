@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\MovimientoController;
 use App\Http\Controllers\Api\PasswordRecoveryController;
 use App\Http\Controllers\Api\PresentacionController;
 use App\Http\Controllers\Api\ProductoController;
+use App\Http\Controllers\Api\ProductoProveedorController;
 use App\Http\Controllers\Api\ProveedorController;
 use App\Http\Controllers\Api\SesionController;
 use App\Http\Controllers\Api\UnidadController;
@@ -53,6 +54,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('unidades', UnidadController::class)->only(['index', 'show'])->parameters(['unidades' => 'unidad']);
     Route::apiResource('proveedores', ProveedorController::class)->only(['index', 'show'])->parameters(['proveedores' => 'proveedor']);
     Route::apiResource('presentaciones', PresentacionController::class)->only(['index', 'show'])->parameters(['presentaciones' => 'presentacion']);
+    Route::get('/productos/{producto}/proveedores', [ProductoProveedorController::class, 'proveedores'])->middleware('active');
+    Route::get('/proveedores/{proveedor}/productos', [ProductoProveedorController::class, 'productos'])->middleware('active');
+
     Route::apiResource('movimientos', MovimientoController::class)->only(['index', 'store', 'show']);
 
     Route::middleware(['active', 'role:administrador'])->group(function () {
@@ -66,6 +70,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('unidades', UnidadController::class)->except(['index', 'show'])->parameters(['unidades' => 'unidad']);
         Route::apiResource('proveedores', ProveedorController::class)->except(['index', 'show'])->parameters(['proveedores' => 'proveedor']);
         Route::apiResource('presentaciones', PresentacionController::class)->except(['index', 'show'])->parameters(['presentaciones' => 'presentacion']);
+
+        Route::put('/productos/{producto}/proveedores/{proveedor}', [ProductoProveedorController::class, 'store']);
+        Route::delete('/productos/{producto}/proveedores/{proveedor}', [ProductoProveedorController::class, 'destroy']);
 
         Route::get('/roles', [UsuarioController::class, 'roles']);
         Route::apiResource('usuarios', UsuarioController::class);

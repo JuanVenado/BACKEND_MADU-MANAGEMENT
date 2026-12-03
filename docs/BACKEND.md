@@ -92,6 +92,23 @@ El recurso devuelve `categoria_id` y `unidad_id` para el formulario, así como `
 
 Para asignar una presentación envía `factor_conversion` en la ruta `PUT`. El factor es la cantidad de unidades base por presentación, admite hasta cuatro decimales y va de `0.0001` a `9999.9999`. Para una caja de 12 piezas envía `{"factor_conversion": 12}`. Si guardas de nuevo la misma asociación, conserva su `id`.
 
+### Asociaciones de productos y proveedores (RF-10)
+
+| Método y ruta | Acceso | Operación |
+| --- | --- | --- |
+| `GET /api/productos/{producto}/proveedores` | Cuenta activa con token | Lista los proveedores asociados. |
+| `GET /api/proveedores/{proveedor}/productos` | Cuenta activa con token | Lista los productos asociados. |
+| `PUT /api/productos/{producto}/proveedores/{proveedor}` | Administrador activo | Asocia dos registros activos. Se puede repetir sin duplicar la asociación. |
+| `DELETE /api/productos/{producto}/proveedores/{proveedor}` | Administrador activo | Retira la asociación. También admite registros desactivados y se puede repetir. |
+
+Usa los IDs numéricos de los catálogos en la ruta. Las solicitudes se envían sin cuerpo. Las consultas y cambios exitosos devuelven `200`. El `PUT` devuelve el proveedor en `data` y el `DELETE` devuelve `data: null`. Un ID inexistente devuelve `404`; un `PUT` con un producto o proveedor inactivo devuelve `400` con el campo correspondiente en `data.errors`. Un token inválido devuelve `401` y una cuenta o rol sin acceso devuelve `403`.
+
+El recurso de producto incluye `proveedores` en sus respuestas de catálogo y detalle. El detalle de proveedor incluye `productos`. Las consultas muestran asociaciones existentes aunque un registro esté desactivado y devuelven su campo `activo`.
+
+```json
+{"success":true,"data":null,"message":"Asociación eliminada."}
+```
+
 ### Movimiento
 
 Envía el ID de `producto` y el ID de la asociación `producto_presentacion` de ese producto. `cantidad` acepta hasta dos decimales y debe ser positiva en entradas y salidas. En ajustes puede ser positiva o negativa, debe ser distinta de cero y requiere `motivo`; solo un administrador puede registrarlo. `referencia` y `folio` son opcionales. Si omites el folio, se genera uno.
