@@ -28,9 +28,9 @@ final class MfaChallenge
         ], 202)->header('Cache-Control', 'no-store');
     }
 
-    public function verify(string $challenge, string $code): JsonResponse
+    public function verify(string $challenge, string $code, ?string $userAgent = null): JsonResponse
     {
-        return (new Usuario)->getConnection()->transaction(function () use ($challenge, $code): JsonResponse {
+        return (new Usuario)->getConnection()->transaction(function () use ($challenge, $code, $userAgent): JsonResponse {
             $usuario = Usuario::where('mfa_challenge_hash', hash('sha256', $challenge))->lockForUpdate()->first();
             if (! $usuario || ! $usuario->activo || ! $usuario->mfa_confirmed_at
                 || $usuario->password_temporal_expira_en !== null || ! $usuario->mfa_challenge_expires_at?->isFuture()) {
@@ -62,7 +62,7 @@ final class MfaChallenge
                 'mfa_retry_until' => null,
             ])->save();
 
-            return LoginSession::issue($usuario);
+            return LoginSession::issue($usuario, $userAgent);
         }, 3);
     }
 
