@@ -51,6 +51,14 @@ Los cuerpos y los parámetros se detallan debajo de la tabla. La fuente de las r
 | `GET /api/movimientos`, `GET /api/movimientos/{id}` | Token | Consulta historial y saldos registrados. |
 | `POST /api/movimientos` | Token | Registra entrada o salida; solo administrador puede registrar ajustes. |
 
+### Acceso a rutas protegidas (MADU-27)
+
+Envía el encabezado HTTP `Authorization: Bearer <token>` en todas las rutas protegidas. Un token ausente, inválido o vencido devuelve `401`. Una cuenta desactivada que conserva un token válido recibe `403`, incluso en consultas de inventario y `POST /api/logout`. Los permisos se comprueban antes de escribir movimientos o modificar existencias.
+
+```json
+{"message":"La cuenta está desactivada.","error":"inactive_account"}
+```
+
 Las rutas de consulta requieren token válido. El backend aplica permisos aunque se invoquen las rutas sin usar la interfaz; los usuarios sin rol administrador reciben `403` en administración de usuarios, cambios de productos/catálogos y ajustes.
 
 
@@ -91,6 +99,23 @@ En alta y edición, envía `nombre`, `coding` único y los IDs existentes de `un
 El recurso devuelve `categoria_id` y `unidad_id` para el formulario, así como `categoria` con el nombre y `unidad` con la abreviatura. `saldo_actual` es una cadena con dos decimales y `stock_min` es el mínimo configurado. El detalle incluye `presentaciones`. En cada asignación, `id` identifica la fila que recibe `producto_presentacion` en un movimiento y `presentacion_id` identifica el catálogo de presentaciones.
 
 Para asignar una presentación envía `factor_conversion` en la ruta `PUT`. El factor es la cantidad de unidades base por presentación, admite hasta cuatro decimales y va de `0.0001` a `9999.9999`. Para una caja de 12 piezas envía `{"factor_conversion": 12}`. Si guardas de nuevo la misma asociación, conserva su `id`.
+
+### Asociaciones de productos y proveedores (RF-10)
+
+| Método y ruta | Acceso | Operación |
+| --- | --- | --- |
+| `GET /api/productos/{producto}/proveedores` | Cuenta activa con token | Lista los proveedores asociados. |
+| `GET /api/proveedores/{proveedor}/productos` | Cuenta activa con token | Lista los productos asociados. |
+| `PUT /api/productos/{producto}/proveedores/{proveedor}` | Administrador activo | Asocia dos registros activos. Se puede repetir sin duplicar la asociación. |
+| `DELETE /api/productos/{producto}/proveedores/{proveedor}` | Administrador activo | Retira la asociación. También admite registros desactivados y se puede repetir. |
+
+Usa los IDs numéricos de los catálogos en la ruta. Las solicitudes se envían sin cuerpo. Las consultas y cambios exitosos devuelven `200`. El `PUT` devuelve el proveedor en `data` y el `DELETE` devuelve `data: null`. Un ID inexistente devuelve `404`; un `PUT` con un producto o proveedor inactivo devuelve `400` con el campo correspondiente en `data.errors`. Un token inválido devuelve `401` y una cuenta o rol sin acceso devuelve `403`.
+
+El recurso de producto incluye `proveedores` en sus respuestas de catálogo y detalle. El detalle de proveedor incluye `productos`. Las consultas muestran asociaciones existentes aunque un registro esté desactivado y devuelven su campo `activo`.
+
+```json
+{"success":true,"data":null,"message":"Asociación eliminada."}
+```
 
 ### Movimiento
 
@@ -179,7 +204,7 @@ Las cantidades históricas provienen de `movimientos.cantidad_base`. Cada movimi
 | Administración de usuarios y consulta de auditorías (MADU-16 y MADU-17) | CRUD de usuarios y consulta paginada de auditorías con Sanctum y rol administrador activo. La desactivación de una cuenta y los cambios de contraseña o rol revocan sus tokens. |
 | Colección Postman (MADU-20) | En [PR #9](https://github.com/JuanVenado/BACKEND_MADU-MANAGEMENT/pull/9). Incluye prueba rápida, productos y movimientos. |
 
-La expiración de tokens por inactividad y los reportes exportables siguen fuera de la integración implementada. La pantalla de reportes del frontend filtra el historial de movimientos y deriva alertas desde los endpoints existentes de productos y movimientos.
+La pantalla de reportes del frontend filtra el historial de movimientos y deriva alertas desde los endpoints existentes de productos y movimientos.
 
 ## Auditoría automática (RF-16)
 
@@ -324,3 +349,29 @@ Guarda las claves y tokens en el archivo local del entorno. El archivo versionad
 En `config/recovery.php`, la variable `TWILIO_VERIFY_SERVICE_SID` activa Verify para SMS y llamadas. Copia el identificador `VA...` de la URL que aparece en **Try out Verify** y configura `TWILIO_ACCOUNT_SID` y `TWILIO_AUTH_TOKEN`. Verify entrega un código estándar de seis dígitos al destinatario verificado en Twilio. El correo conserva sus ocho dígitos. Los números remitentes se usan únicamente con el adaptador anterior.
 
 Usa el mismo almacén de caché compartido para la API y el worker. Establece las variables en el entorno de ambos procesos, limpia la caché de configuración y reinícialos. Prueba primero el registro del teléfono en Configuración y después la recuperación sin sesión, con un código nuevo. Completa una operación por número antes de iniciar otra.
+
+## Sesiones de acceso (MADU-29 y RF-17)
+
+Con un token de una cuenta activa, `GET /api/sesiones` lista sus sesiones vigentes. Cada inicio de sesión exitoso emite un token independiente, también tras verificar MFA. Una actividad aceptada por Sanctum actualiza la hora del token que se presentó. La fecha de emisión se usa como última actividad hasta la primera petición autenticada. El dispositivo y el navegador se estiman usando el agente de usuario del inicio de sesión y pueden aparecer como `null` en clientes desconocidos o sesiones anteriores.
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 42,
+      "actual": true,
+      "dispositivo": "Móvil",
+      "navegador": "Safari",
+      "ultima_actividad": "2026-12-02T20:10:00.000000Z",
+      "creada_en": "2026-12-02T20:00:00.000000Z"
+    }
+  ],
+  "message": "Lista de sesiones activas."
+}
+```
+
+- `DELETE /api/sesiones/{id}` revoca una sesión propia con ese ID numérico. Devuelve `200` con `{"success":true,"data":null,"message":"Sesión cerrada."}`. Una sesión ajena o inexistente devuelve `404`. Si se elige la actual, el cliente debe volver al login.
+- `DELETE /api/sesiones/otras` revoca todos los demás tokens de la cuenta y conserva el actual. Devuelve `200` con `data: null`.
+- Las tres rutas se envían sin cuerpo y devuelven `401` con un token ausente, vencido o revocado, y `403` para una cuenta inactiva con token aún válido. Las fechas del listado están en UTC.
+- `API_SESSION_IDLE_MINUTES` controla la inactividad permitida, con valor predeterminado de `30` y mínimo de un minuto. Al llegar al límite el token se revoca cuando vuelve a presentarse. `php artisan sesiones:depurar` puede limpiar los tokens vencidos antes de que el cliente vuelva a utilizarlos. El scheduler de Laravel ejecuta esa limpieza cada hora donde esté configurado.

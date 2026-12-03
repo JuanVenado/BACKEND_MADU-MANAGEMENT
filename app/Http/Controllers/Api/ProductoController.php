@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
 
 class ProductoController extends Controller
 {
-    private const array RELACIONES = ['categoriaRel', 'unidadRel', 'ultimoMovimiento'];
+    private const array RELACIONES = ['categoriaRel', 'unidadRel', 'ultimoMovimiento', 'proveedores'];
 
     public function index(ListProductosRequest $request): JsonResponse
     {

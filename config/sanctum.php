@@ -52,6 +52,9 @@ return [
 
     'expiration' => null,
 
+    'inactivity_minutes' => (int) env('API_SESSION_IDLE_MINUTES', 30),
+    'last_used_at' => false,
+
     /*
     |--------------------------------------------------------------------------
     | Token Prefix
