@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveCategoriaRequest;
 use App\Models\Categoria;
+use App\Services\GuardarCatalogoAuditado;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class CategoriaController extends Controller
 {
@@ -18,9 +20,9 @@ class CategoriaController extends Controller
         ]);
     }
 
-    public function store(SaveCategoriaRequest $request): JsonResponse
+    public function store(SaveCategoriaRequest $request, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $categoria = Categoria::create($request->validated());
+        $categoria = $cambios->guardar(new Categoria, $request->validated(), $request->user()->id);
 
         return response()->json([
             'success' => true,
@@ -38,9 +40,9 @@ class CategoriaController extends Controller
         ]);
     }
 
-    public function update(SaveCategoriaRequest $request, Categoria $categoria): JsonResponse
+    public function update(SaveCategoriaRequest $request, Categoria $categoria, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $categoria->update($request->validated());
+        $categoria = $cambios->guardar($categoria, $request->validated(), $request->user()->id);
 
         return response()->json([
             'success' => true,
@@ -49,9 +51,9 @@ class CategoriaController extends Controller
         ]);
     }
 
-    public function destroy(Categoria $categoria): JsonResponse
+    public function destroy(Request $request, Categoria $categoria, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $categoria->update(['activo' => false]);
+        $cambios->guardar($categoria, ['activo' => false], $request->user()->id);
 
         return response()->json([
             'success' => true,

@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveUnidadRequest;
 use App\Models\Unidad;
+use App\Services\GuardarCatalogoAuditado;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class UnidadController extends Controller
 {
@@ -18,9 +20,9 @@ class UnidadController extends Controller
         ]);
     }
 
-    public function store(SaveUnidadRequest $request): JsonResponse
+    public function store(SaveUnidadRequest $request, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $unidad = Unidad::create($request->validated());
+        $unidad = $cambios->guardar(new Unidad, $request->validated(), $request->user()->id);
 
         return response()->json([
             'success' => true,
@@ -38,9 +40,9 @@ class UnidadController extends Controller
         ]);
     }
 
-    public function update(SaveUnidadRequest $request, Unidad $unidad): JsonResponse
+    public function update(SaveUnidadRequest $request, Unidad $unidad, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $unidad->update($request->validated());
+        $unidad = $cambios->guardar($unidad, $request->validated(), $request->user()->id);
 
         return response()->json([
             'success' => true,
@@ -49,9 +51,9 @@ class UnidadController extends Controller
         ]);
     }
 
-    public function destroy(Unidad $unidad): JsonResponse
+    public function destroy(Request $request, Unidad $unidad, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $unidad->update(['activo' => false]);
+        $cambios->guardar($unidad, ['activo' => false], $request->user()->id);
 
         return response()->json([
             'success' => true,

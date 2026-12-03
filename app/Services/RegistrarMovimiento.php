@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Auditoria;
 use App\Models\Movimiento;
 use App\Models\Producto;
 use App\Models\ProductoPresentacion;
@@ -65,7 +66,10 @@ class RegistrarMovimiento
             $datos['usuario'] = $usuarioId;
             $datos['folio'] = $datos['folio'] ?? 'MOV-'.Str::ulid();
 
-            return Movimiento::create($datos);
+            $movimiento = Movimiento::create($datos);
+            Auditoria::registrar($movimiento, $usuarioId, $movimiento->tipo);
+
+            return $movimiento;
         }, 3);
     }
 

@@ -136,6 +136,22 @@ La API protege los permisos en servidor y revoca los tokens al cambiar el rol o 
 
 La expiración de tokens por inactividad y los reportes exportables siguen fuera de la integración implementada. La pantalla de reportes del frontend filtra el historial de movimientos y deriva alertas desde los endpoints existentes de productos y movimientos.
 
+## Auditoría automática (RF-16)
+
+`GET /api/auditorias?page=1&per_page=15` lista las auditorías en orden descendente de fecha e ID. `per_page` admite de 1 a 100. `GET /api/auditorias/{id}` devuelve una auditoría. Ambas consultas se envían sin cuerpo y requieren un administrador activo con token. Devuelven `200`, `400` por parámetros inválidos, `401` sin autenticación válida, `403` sin permisos y `404` para un ID inexistente.
+
+La API guarda la auditoría junto al cambio. Registra `crear`, `modificar` y `desactivar` en productos y catálogos, `cambiar_rol` y `cambiar_estado` en usuarios, y `entrada`, `salida` y `ajuste` para movimientos. Las auditorías guardan el ID del usuario responsable, la fecha en UTC, la tabla, la operación y el ID del registro. Carecen de copias del cuerpo de la solicitud y de valores de credenciales.
+
+```json
+{
+  "success": true,
+  "data": {"id":42,"operacion":"ajuste","usuario":1,"fecha":"2026-12-02T18:30:00.000000Z","registro_afectado":91,"tabla_afectada":"movimientos"},
+  "message": "Auditoría obtenida"
+}
+```
+
+En el listado, `data` es una lista de auditorías y se agregan `meta` y `links` para la paginación.
+
 ## Pruebas
 
 - **PHPUnit.** Ejecuta `php artisan test`. [phpunit.xml](../phpunit.xml) usa SQLite en memoria para las pruebas.
