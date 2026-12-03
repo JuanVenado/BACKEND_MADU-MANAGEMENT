@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveProveedorRequest;
 use App\Models\Proveedor;
+use App\Services\GuardarCatalogoAuditado;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class ProveedorController extends Controller
 {
@@ -18,9 +20,9 @@ class ProveedorController extends Controller
         ]);
     }
 
-    public function store(SaveProveedorRequest $request): JsonResponse
+    public function store(SaveProveedorRequest $request, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $proveedor = Proveedor::create($request->validated());
+        $proveedor = $cambios->guardar(new Proveedor, $request->validated(), $request->user()->id);
 
         return response()->json([
             'success' => true,
@@ -38,9 +40,9 @@ class ProveedorController extends Controller
         ]);
     }
 
-    public function update(SaveProveedorRequest $request, Proveedor $proveedor): JsonResponse
+    public function update(SaveProveedorRequest $request, Proveedor $proveedor, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $proveedor->update($request->validated());
+        $proveedor = $cambios->guardar($proveedor, $request->validated(), $request->user()->id);
 
         return response()->json([
             'success' => true,
@@ -49,9 +51,9 @@ class ProveedorController extends Controller
         ]);
     }
 
-    public function destroy(Proveedor $proveedor): JsonResponse
+    public function destroy(Request $request, Proveedor $proveedor, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $proveedor->update(['activo' => false]);
+        $cambios->guardar($proveedor, ['activo' => false], $request->user()->id);
 
         return response()->json([
             'success' => true,

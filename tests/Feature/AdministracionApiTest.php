@@ -96,12 +96,14 @@ class AdministracionApiTest extends TestCase
             ->assertJsonPath('meta.total', 3)
             ->assertJsonPath('links.next', null)
             ->assertJsonMissingPath('data.0.password');
-        $this->getJson('/api/auditorias/1')->assertOk()->assertJsonPath('data.usuario', $admin->id);
+        $primera = Auditoria::query()->where('registro_afectado', 1)->firstOrFail();
+        $detalle = '/api/auditorias/'.$primera->id;
+        $this->getJson($detalle)->assertOk()->assertJsonPath('data.usuario', $admin->id);
         $this->getJson('/api/auditorias/99999')->assertNotFound();
         $this->getJson('/api/auditorias?per_page=101')->assertBadRequest();
         $this->postJson('/api/auditorias', [])->assertStatus(405);
-        $this->patchJson('/api/auditorias/1', [])->assertStatus(405);
-        $this->deleteJson('/api/auditorias/1')->assertStatus(405);
+        $this->patchJson($detalle, [])->assertStatus(405);
+        $this->deleteJson($detalle)->assertStatus(405);
     }
 
     public function test_inactive_administrators_cannot_access_either_resource(): void

@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveUsuarioRequest;
 use App\Http\Resources\UsuarioResource;
+use App\Models\Auditoria;
 use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -51,23 +53,43 @@ class UsuarioController extends Controller
     public function update(SaveUsuarioRequest $request, Usuario $usuario): JsonResponse
     {
         $datos = $request->validated();
-        $this->asegurarAdministradorActivo($usuario, $datos);
 
         if (isset($datos['password'])) {
             $datos['password'] = Hash::make($datos['password']);
         }
 
-        $usuario->actualizarDatos($datos);
+        $usuario = $this->actualizarUsuario($usuario, $datos, $request->user()->id);
 
         return $this->response(new UsuarioResource($usuario), 'Usuario actualizado');
     }
 
-    public function destroy(Usuario $usuario): JsonResponse
+    public function destroy(Request $request, Usuario $usuario): JsonResponse
     {
-        $this->asegurarAdministradorActivo($usuario, ['activo' => false]);
-        $usuario->actualizarDatos(['activo' => false]);
+        $this->actualizarUsuario($usuario, ['activo' => false], $request->user()->id);
 
         return $this->response(null, 'Usuario desactivado');
+    }
+
+    private function actualizarUsuario(Usuario $usuario, array $datos, int $usuarioId): Usuario
+    {
+        return $usuario->getConnection()->transaction(function () use ($usuario, $datos, $usuarioId): Usuario {
+            $usuario = Usuario::query()->lockForUpdate()->findOrFail($usuario->getKey());
+            $this->asegurarAdministradorActivo($usuario, $datos);
+            $rolAnterior = $usuario->rol_id;
+            $estadoAnterior = $usuario->activo;
+
+            $usuario->actualizarDatos($datos);
+
+            if ((int) $usuario->rol_id !== (int) $rolAnterior) {
+                Auditoria::registrar($usuario, $usuarioId, 'cambiar_rol');
+            }
+
+            if ($usuario->activo !== $estadoAnterior) {
+                Auditoria::registrar($usuario, $usuarioId, 'cambiar_estado');
+            }
+
+            return $usuario;
+        }, 3);
     }
 
     private function asegurarAdministradorActivo(Usuario $usuario, array $cambios): void

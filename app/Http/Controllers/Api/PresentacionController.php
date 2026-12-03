@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SavePresentacionRequest;
 use App\Models\Presentacion;
+use App\Services\GuardarCatalogoAuditado;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class PresentacionController extends Controller
 {
@@ -18,9 +20,9 @@ class PresentacionController extends Controller
         ]);
     }
 
-    public function store(SavePresentacionRequest $request): JsonResponse
+    public function store(SavePresentacionRequest $request, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $presentacion = Presentacion::create($request->validated());
+        $presentacion = $cambios->guardar(new Presentacion, $request->validated(), $request->user()->id);
 
         return response()->json([
             'success' => true,
@@ -38,9 +40,9 @@ class PresentacionController extends Controller
         ]);
     }
 
-    public function update(SavePresentacionRequest $request, Presentacion $presentacion): JsonResponse
+    public function update(SavePresentacionRequest $request, Presentacion $presentacion, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $presentacion->update($request->validated());
+        $presentacion = $cambios->guardar($presentacion, $request->validated(), $request->user()->id);
 
         return response()->json([
             'success' => true,
@@ -49,9 +51,9 @@ class PresentacionController extends Controller
         ]);
     }
 
-    public function destroy(Presentacion $presentacion): JsonResponse
+    public function destroy(Request $request, Presentacion $presentacion, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $presentacion->update(['activo' => false]);
+        $cambios->guardar($presentacion, ['activo' => false], $request->user()->id);
 
         return response()->json([
             'success' => true,
