@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Usuario;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,14 +18,14 @@ class CheckActiveUser
     {
         $user = $request->user();
 
-        if ($user === null) {
+        if (! $user instanceof Usuario) {
             return response()->json([
                 'message' => 'No autenticado.',
                 'error' => 'unauthenticated',
             ], Response::HTTP_UNAUTHORIZED);
         }
 
-        if (data_get($user, 'activo') === false) {
+        if ($user->activo === false) {
             return response()->json([
                 'message' => 'La cuenta está desactivada.',
                 'error' => 'inactive_account',

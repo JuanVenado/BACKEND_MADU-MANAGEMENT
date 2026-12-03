@@ -24,10 +24,10 @@ Route::prefix('recuperacion')->group(function () {
     Route::post('/restablecer', [PasswordRecoveryController::class, 'reset'])->middleware('throttle:15,1,recuperacion-restablecer');
 });
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
-    })->middleware(['active', 'role:administrador'])->name('api.user');
+    })->middleware('role:administrador')->name('api.user');
 
     Route::post('/logout', [AuthController::class, 'logout']);
 

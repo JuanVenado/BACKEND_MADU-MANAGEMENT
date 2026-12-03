@@ -51,6 +51,14 @@ Los cuerpos y los parámetros se detallan debajo de la tabla. La fuente de las r
 | `GET /api/movimientos`, `GET /api/movimientos/{id}` | Token | Consulta historial y saldos registrados. |
 | `POST /api/movimientos` | Token | Registra entrada o salida; solo administrador puede registrar ajustes. |
 
+### Acceso a rutas protegidas (MADU-27)
+
+Envía el encabezado HTTP `Authorization: Bearer <token>` en todas las rutas protegidas. Un token ausente, inválido o vencido devuelve `401`. Una cuenta desactivada que conserva un token válido recibe `403`, incluso en consultas de inventario y `POST /api/logout`. Los permisos se comprueban antes de escribir movimientos o modificar existencias.
+
+```json
+{"message":"La cuenta está desactivada.","error":"inactive_account"}
+```
+
 Las rutas de consulta requieren token válido. El backend aplica permisos aunque se invoquen las rutas sin usar la interfaz; los usuarios sin rol administrador reciben `403` en administración de usuarios, cambios de productos/catálogos y ajustes.
 
 

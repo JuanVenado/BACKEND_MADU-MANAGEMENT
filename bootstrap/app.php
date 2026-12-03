@@ -7,6 +7,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -21,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(
             fn (Request $request) => $request->is('api', 'api/*') ? null : '/login',
         );
+        $middleware->prependToPriorityList(SubstituteBindings::class, CheckActiveUser::class);
+        $middleware->prependToPriorityList(SubstituteBindings::class, CheckRole::class);
         $middleware->trimStrings(except: ['password_nueva', 'password_nueva_confirmation']);
         $middleware->alias([
             'active' => CheckActiveUser::class,
