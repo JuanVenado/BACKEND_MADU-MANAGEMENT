@@ -108,6 +108,25 @@ Envía el ID de `producto` y el ID de la asociación `producto_presentacion` de 
 
 El servicio multiplica la cantidad por el factor vigente, redondea a dos decimales en unidad base, calcula el nuevo saldo y guarda el movimiento dentro de una transacción. Una salida que dejaría saldo negativo o un movimiento sobre un producto desactivado devuelve `400`. Las asociaciones previas conservan equivalencia 1:1 hasta que se configure otro factor. El historial incluye la cantidad base guardada, ambos saldos, motivo y referencia.
 
+### Filtros de productos y movimientos (RF-11)
+
+`GET /api/productos` y `GET /api/movimientos` admiten los siguientes parámetros de consulta combinables. No requieren cuerpo y conservan la estructura de respuesta de los listados.
+
+| Parámetro | Productos | Movimientos |
+| --- | --- | --- |
+| `q` | Coincidencia parcial en `coding`, nombre o descripción | Búsqueda en el producto del movimiento |
+| `codigo`, `nombre`, `descripcion` | Coincidencia parcial en cada campo indicado | Filtro sobre el producto del movimiento |
+| `categoria_id`, `proveedor_id` | ID existente de la categoría o del proveedor asociado | Filtra por la categoría y las asociaciones actuales del producto |
+| `presentacion_id` | ID del catálogo de presentaciones asignadas al producto | ID de la presentación utilizada en el movimiento |
+| `producto_id`, `tipo` | | ID del producto y tipo `entrada`, `salida` o `ajuste` |
+| `fecha_inicio`, `fecha_fin` | | Fechas opcionales `AAAA-MM-DD` que incluyen ambos días en la zona horaria de la aplicación |
+
+Ejemplo para inventario: `GET /api/movimientos?codigo=TORN&tipo=entrada&fecha_inicio=2026-12-01&fecha_fin=2026-12-02`. Ambos listados requieren un token válido (`401` sin autenticación). Devuelven `200` con `data: []` cuando no hay coincidencias y `400` con `data.errors` cuando un parámetro es inválido. Los recursos de movimiento agregan `producto_id`, `coding`, `unidad_id`, `unidad`, `producto_presentacion_id`, `presentacion_id` y `presentacion` en listados, detalle y alta. La unidad expuesta es la registrada en el movimiento; los registros legados sin unidad guardada utilizan la unidad vigente del producto.
+
+```json
+{"success":true,"data":[],"message":"Lista de movimientos"}
+```
+
 ## Datos y relaciones
 
 | Tablas | Uso |
@@ -150,7 +169,7 @@ La API protege los permisos en servidor y revoca los tokens al cambiar el rol o 
 }
 ```
 
-Las cantidades históricas provienen de `movimientos.cantidad_base`. Cada movimiento nuevo registra la unidad base vigente. La migración asigna a los movimientos anteriores la unidad que tiene el producto al aplicarla, ya que el esquema previo solo guardaba la unidad en el catálogo.
+Las cantidades históricas provienen de `movimientos.cantidad_base`. Cada movimiento nuevo registra la unidad base vigente. La actualización de un producto con movimientos registrados rechaza cambios de unidad base con HTTP `400` y `data.errors.unidad`, incluso si el saldo es cero. Se permite cambiarla antes del primer movimiento y editar los demás campos después. Si una modificación externa deja la unidad actual distinta a la del último movimiento, el registro de nuevas operaciones se rechaza con `400` hasta corregir esa inconsistencia. La migración asigna a los movimientos anteriores la unidad que tiene el producto al aplicarla, ya que el esquema previo solo guardaba la unidad en el catálogo.
 
 ## Avance fuera de main
 
@@ -161,6 +180,22 @@ Las cantidades históricas provienen de `movimientos.cantidad_base`. Cada movimi
 | Colección Postman (MADU-20) | En [PR #9](https://github.com/JuanVenado/BACKEND_MADU-MANAGEMENT/pull/9). Incluye prueba rápida, productos y movimientos. |
 
 La expiración de tokens por inactividad y los reportes exportables siguen fuera de la integración implementada. La pantalla de reportes del frontend filtra el historial de movimientos y deriva alertas desde los endpoints existentes de productos y movimientos.
+
+## Auditoría automática (RF-16)
+
+`GET /api/auditorias?page=1&per_page=15` lista las auditorías en orden descendente de fecha e ID. `per_page` admite de 1 a 100. `GET /api/auditorias/{id}` devuelve una auditoría. Ambas consultas se envían sin cuerpo y requieren un administrador activo con token. Devuelven `200`, `400` por parámetros inválidos, `401` sin autenticación válida, `403` sin permisos y `404` para un ID inexistente.
+
+La API guarda la auditoría junto al cambio. Registra `crear`, `modificar` y `desactivar` en productos y catálogos, `cambiar_rol` y `cambiar_estado` en usuarios, y `entrada`, `salida` y `ajuste` para movimientos. Las auditorías guardan el ID del usuario responsable, la fecha en UTC, la tabla, la operación y el ID del registro. Carecen de copias del cuerpo de la solicitud y de valores de credenciales.
+
+```json
+{
+  "success": true,
+  "data": {"id":42,"operacion":"ajuste","usuario":1,"fecha":"2026-12-02T18:30:00.000000Z","registro_afectado":91,"tabla_afectada":"movimientos"},
+  "message": "Auditoría obtenida"
+}
+```
+
+En el listado, `data` es una lista de auditorías y se agregan `meta` y `links` para la paginación.
 
 ## Pruebas
 

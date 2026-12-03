@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Categoria;
+use App\Models\Movimiento;
 use App\Models\Presentacion;
 use App\Models\Producto;
 use App\Models\Rol;
@@ -63,7 +64,7 @@ class ReporteInventarioApiTest extends TestCase
             ->assertJsonPath('data.cantidades_por_producto', []);
     }
 
-    public function test_amounts_remain_separate_if_a_products_base_unit_changes(): void
+    public function test_amounts_remain_separate_for_historical_movements_with_different_units(): void
     {
         Sanctum::actingAs(Usuario::create(['nombre' => 'operador', 'password' => 'password']));
         $pieza = Unidad::create(['nombre' => 'Pieza', 'abreviatura' => 'pz']);
@@ -78,13 +79,66 @@ class ReporteInventarioApiTest extends TestCase
 
         $this->travelTo(now()->setDate(2026, 12, 2)->setTime(11, 0));
         $this->movimiento($producto, $asignacion->id, 'entrada', 3);
+        // Simula un historial legado que ya contiene dos unidades.
         $producto->update(['unidad' => $kilo->id]);
-        $this->movimiento($producto, $asignacion->id, 'entrada', 2);
+        $anterior = $producto->movimientos()->firstOrFail();
+        $otro = $anterior->replicate();
+        $otro->fill([
+            'folio' => 'LEGADO-002', 'unidad_base' => $kilo->id, 'cantidad' => 2,
+            'cantidad_base' => 2, 'saldo_anterior' => 0, 'saldo_posterior' => 2,
+        ])->save();
+
+        $this->getJson('/api/movimientos/'.$anterior->id)->assertOk()
+            ->assertJsonPath('data.unidad_id', $pieza->id)
+            ->assertJsonPath('data.unidad', 'pz');
+        $this->getJson('/api/movimientos')->assertOk()
+            ->assertJsonFragment(['id' => $anterior->id, 'unidad_id' => $pieza->id, 'unidad' => 'pz']);
 
         $this->getJson('/api/reportes/inventario?fecha_inicio=2026-12-02&fecha_fin=2026-12-02')->assertOk()
             ->assertJsonCount(2, 'data.cantidades_por_producto')
             ->assertJsonFragment(['producto_id' => $producto->id, 'unidad_id' => $pieza->id, 'cantidad_base' => '3.00'])
             ->assertJsonFragment(['producto_id' => $producto->id, 'unidad_id' => $kilo->id, 'cantidad_base' => '2.00']);
+    }
+
+    public function test_base_unit_can_change_before_movements_but_not_after_even_at_zero_stock(): void
+    {
+        $admin = Usuario::create([
+            'nombre' => 'admin', 'password' => 'password', 'activo' => true,
+            'rol_id' => Rol::firstOrCreate(['nombre' => 'administrador'])->id,
+        ]);
+        Sanctum::actingAs($admin);
+        $pieza = Unidad::create(['nombre' => 'Pieza', 'abreviatura' => 'pz']);
+        $kilo = Unidad::create(['nombre' => 'Kilo', 'abreviatura' => 'kg']);
+        $categoria = Categoria::create(['nombre' => 'Abarrotes']);
+        $producto = Producto::create([
+            'nombre' => 'Jabón', 'coding' => 'JAB', 'unidad' => $pieza->id, 'categoria' => $categoria->id,
+        ]);
+        $datos = ['nombre' => 'Jabón', 'coding' => 'JAB', 'categoria' => $categoria->id];
+
+        $this->putJson('/api/productos/'.$producto->id, $datos + ['unidad' => $kilo->id])->assertOk();
+        $asignacion = $producto->presentacionesAsignadas()->create([
+            'presentacion' => Presentacion::create(['nombre' => 'Individual'])->id, 'factor_conversion' => 1,
+        ]);
+        $this->movimiento($producto, $asignacion->id, 'entrada', 3);
+        $this->movimiento($producto, $asignacion->id, 'salida', 3);
+
+        $this->patchJson('/api/productos/'.$producto->id, $datos + ['unidad' => $pieza->id])
+            ->assertBadRequest()->assertJsonStructure(['data' => ['errors' => ['unidad']]]);
+        $this->putJson('/api/productos/'.$producto->id, $datos + ['unidad' => $kilo->id])->assertOk();
+        $this->assertDatabaseHas('productos', ['id' => $producto->id, 'unidad' => $kilo->id]);
+        $this->assertDatabaseCount('movimientos', 2);
+
+        $historial = Movimiento::query()->where('producto', $producto->id)->orderBy('id')->get();
+        $this->assertSame('0.00', $historial->last()->saldo_posterior);
+        $this->assertEquals([$kilo->id, $kilo->id], $historial->pluck('unidad_base')->all());
+
+        // Un cambio externo que contradiga la última unidad guardada tampoco permite sumar otro movimiento.
+        $producto->refresh()->update(['unidad' => $pieza->id]);
+        $this->postJson('/api/movimientos', [
+            'producto' => $producto->id, 'producto_presentacion' => $asignacion->id,
+            'tipo' => 'entrada', 'cantidad' => 1,
+        ])->assertBadRequest()->assertJsonStructure(['data' => ['errors' => ['producto']]]);
+        $this->assertDatabaseCount('movimientos', 2);
     }
 
     public function test_report_requires_authentication_and_a_valid_period(): void

@@ -3,21 +3,25 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ListProductosRequest;
 use App\Http\Requests\StoreProductoPresentacionRequest;
 use App\Http\Requests\StoreProductoRequest;
 use App\Http\Resources\ProductoPresentacionResource;
 use App\Http\Resources\ProductoResource;
 use App\Models\Presentacion;
 use App\Models\Producto;
+use App\Services\GuardarCatalogoAuditado;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class ProductoController extends Controller
 {
     private const array RELACIONES = ['categoriaRel', 'unidadRel', 'ultimoMovimiento'];
 
-    public function index(): JsonResponse
+    public function index(ListProductosRequest $request): JsonResponse
     {
-        $productos = Producto::with([...self::RELACIONES, 'presentacionesAsignadas.presentacion'])->get();
+        $productos = Producto::with([...self::RELACIONES, 'presentacionesAsignadas.presentacion'])
+            ->filtrarCatalogo($request->validated())->get();
 
         return response()->json([
             'success' => true,
@@ -26,9 +30,9 @@ class ProductoController extends Controller
         ], 200);
     }
 
-    public function store(StoreProductoRequest $request): JsonResponse
+    public function store(StoreProductoRequest $request, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $producto = Producto::create($request->validated());
+        $producto = $cambios->guardar(new Producto, $request->validated(), $request->user()->id);
 
         return response()->json([
             'success' => true,
@@ -46,9 +50,9 @@ class ProductoController extends Controller
         ], 200);
     }
 
-    public function update(StoreProductoRequest $request, Producto $producto): JsonResponse
+    public function update(StoreProductoRequest $request, Producto $producto, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $producto->update($request->validated());
+        $producto = $cambios->guardar($producto, $request->validated(), $request->user()->id);
 
         return response()->json([
             'success' => true,
@@ -57,9 +61,9 @@ class ProductoController extends Controller
         ], 200);
     }
 
-    public function destroy(Producto $producto): JsonResponse
+    public function destroy(Request $request, Producto $producto, GuardarCatalogoAuditado $cambios): JsonResponse
     {
-        $producto->update(['activo' => false]);
+        $cambios->guardar($producto, ['activo' => false], $request->user()->id);
 
         return response()->json([
             'success' => true,

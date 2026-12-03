@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Auditoria;
 use App\Models\Movimiento;
 use App\Models\Producto;
 use App\Models\ProductoPresentacion;
@@ -48,8 +49,15 @@ class RegistrarMovimiento
                 ]);
             }
 
-            $ultimoSaldo = $producto->movimientos()->latest('id')->value('saldo_posterior');
-            $saldoAnterior = (int) round(($ultimoSaldo ?? 0) * 100);
+            $ultimoMovimiento = $producto->movimientos()->latest('id')->first();
+            if ($ultimoMovimiento?->unidad_base !== null
+                && (int) $ultimoMovimiento->unidad_base !== (int) $producto->unidad) {
+                throw ValidationException::withMessages([
+                    'producto' => ['La unidad base actual no coincide con el historial de movimientos.'],
+                ]);
+            }
+
+            $saldoAnterior = (int) round(($ultimoMovimiento?->saldo_posterior ?? 0) * 100);
             $variacion = $datos['tipo'] === 'salida' ? -$cantidadBase : $cantidadBase;
             $saldoPosterior = $saldoAnterior + $variacion;
 
@@ -66,7 +74,10 @@ class RegistrarMovimiento
             $datos['usuario'] = $usuarioId;
             $datos['folio'] = $datos['folio'] ?? 'MOV-'.Str::ulid();
 
-            return Movimiento::create($datos);
+            $movimiento = Movimiento::create($datos);
+            Auditoria::registrar($movimiento, $usuarioId, $movimiento->tipo);
+
+            return $movimiento;
         }, 3);
     }
 
