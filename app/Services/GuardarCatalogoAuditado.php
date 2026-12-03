@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\Auditoria;
+use App\Models\Producto;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 class GuardarCatalogoAuditado
 {
@@ -22,6 +24,13 @@ class GuardarCatalogoAuditado
             }
 
             $registro->fill($datos);
+            if (! $nuevo && $registro instanceof Producto && $registro->isDirty('unidad')
+                && $registro->movimientos()->exists()) {
+                throw ValidationException::withMessages([
+                    'unidad' => ['No se puede cambiar la unidad base de un producto con movimientos registrados.'],
+                ]);
+            }
+
             if ($nuevo || $registro->isDirty()) {
                 $operacion = match (true) {
                     $nuevo => 'crear',

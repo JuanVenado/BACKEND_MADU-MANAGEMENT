@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Movimiento extends Model
 {
@@ -12,6 +13,7 @@ class Movimiento extends Model
     protected $fillable = [
         'folio',
         'cantidad_base',
+        'unidad_base',
         'producto',
         'saldo_posterior',
         'motivo',
@@ -33,6 +35,11 @@ class Movimiento extends Model
     public function producto()
     {
         return $this->belongsTo(Producto::class, 'producto');
+    }
+
+    public function unidadBase(): BelongsTo
+    {
+        return $this->belongsTo(Unidad::class, 'unidad_base');
     }
 
     public function productoPresentacion()

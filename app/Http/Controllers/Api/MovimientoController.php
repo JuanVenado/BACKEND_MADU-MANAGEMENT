@@ -14,7 +14,7 @@ use Illuminate\Support\Arr;
 
 class MovimientoController extends Controller
 {
-    private const array RELACIONES = ['producto.unidadRel', 'productoPresentacion.presentacion', 'usuario'];
+    private const array RELACIONES = ['producto.unidadRel', 'unidadBase', 'productoPresentacion.presentacion', 'usuario'];
 
     public function index(ListMovimientosRequest $request): JsonResponse
     {

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuditoriaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoriaController;
+use App\Http\Controllers\Api\InventarioPorPeriodoController;
 use App\Http\Controllers\Api\MfaController;
 use App\Http\Controllers\Api\MovimientoController;
 use App\Http\Controllers\Api\PasswordRecoveryController;
@@ -47,6 +48,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/mfa/configurar', [MfaController::class, 'setup'])->middleware('throttle:5,1');
         Route::post('/mfa/confirmar', [MfaController::class, 'confirm'])->middleware('throttle:5,1');
     });
+
+    Route::get('/reportes/inventario', InventarioPorPeriodoController::class)->middleware('active');
 
     Route::get('/productos', [ProductoController::class, 'index']);
     Route::get('/productos/{producto}', [ProductoController::class, 'show']);

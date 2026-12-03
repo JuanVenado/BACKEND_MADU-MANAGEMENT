@@ -49,8 +49,15 @@ class RegistrarMovimiento
                 ]);
             }
 
-            $ultimoSaldo = $producto->movimientos()->latest('id')->value('saldo_posterior');
-            $saldoAnterior = (int) round(($ultimoSaldo ?? 0) * 100);
+            $ultimoMovimiento = $producto->movimientos()->latest('id')->first();
+            if ($ultimoMovimiento?->unidad_base !== null
+                && (int) $ultimoMovimiento->unidad_base !== (int) $producto->unidad) {
+                throw ValidationException::withMessages([
+                    'producto' => ['La unidad base actual no coincide con el historial de movimientos.'],
+                ]);
+            }
+
+            $saldoAnterior = (int) round(($ultimoMovimiento?->saldo_posterior ?? 0) * 100);
             $variacion = $datos['tipo'] === 'salida' ? -$cantidadBase : $cantidadBase;
             $saldoPosterior = $saldoAnterior + $variacion;
 
@@ -61,6 +68,7 @@ class RegistrarMovimiento
             }
 
             $datos['cantidad_base'] = $this->decimal($cantidadBase);
+            $datos['unidad_base'] = $producto->unidad;
             $datos['saldo_anterior'] = $this->decimal($saldoAnterior);
             $datos['saldo_posterior'] = $this->decimal($saldoPosterior);
             $datos['usuario'] = $usuarioId;

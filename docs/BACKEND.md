@@ -146,7 +146,7 @@ El servicio multiplica la cantidad por el factor vigente, redondea a dos decimal
 | `producto_id`, `tipo` | | ID del producto y tipo `entrada`, `salida` o `ajuste` |
 | `fecha_inicio`, `fecha_fin` | | Fechas opcionales `AAAA-MM-DD` que incluyen ambos días en la zona horaria de la aplicación |
 
-Ejemplo para inventario: `GET /api/movimientos?codigo=TORN&tipo=entrada&fecha_inicio=2026-12-01&fecha_fin=2026-12-02`. Ambos listados requieren un token válido (`401` sin autenticación). Devuelven `200` con `data: []` cuando no hay coincidencias y `400` con `data.errors` cuando un parámetro es inválido. Los recursos de movimiento agregan `producto_id`, `coding`, `unidad_id`, `unidad`, `producto_presentacion_id`, `presentacion_id` y `presentacion` en listados, detalle y alta.
+Ejemplo para inventario: `GET /api/movimientos?codigo=TORN&tipo=entrada&fecha_inicio=2026-12-01&fecha_fin=2026-12-02`. Ambos listados requieren un token válido (`401` sin autenticación). Devuelven `200` con `data: []` cuando no hay coincidencias y `400` con `data.errors` cuando un parámetro es inválido. Los recursos de movimiento agregan `producto_id`, `coding`, `unidad_id`, `unidad`, `producto_presentacion_id`, `presentacion_id` y `presentacion` en listados, detalle y alta. La unidad expuesta es la registrada en el movimiento; los registros legados sin unidad guardada utilizan la unidad vigente del producto.
 
 ```json
 {"success":true,"data":[],"message":"Lista de movimientos"}
@@ -169,6 +169,32 @@ Consulta las [migraciones](../database/migrations), el [diagrama de usuarios act
 La relación entre usuarios y roles se almacena en `usuarios.rol_id`. El seeder local/de pruebas crea los roles `administrador` e `inventario`. En producción, verifica que existan los roles y una cuenta activa con rol `administrador` antes de habilitar las rutas administrativas; los roles nuevos se asignan por su `rol_id`.
 
 La API protege los permisos en servidor y revoca los tokens al cambiar el rol o desactivar a una persona. Tampoco permite desactivar o degradar al último administrador activo.
+
+## Reporte de inventario por periodo (RF-14)
+
+`GET /api/reportes/inventario?fecha_inicio=2026-12-01&fecha_fin=2026-12-02` recibe dos fechas obligatorias con formato `AAAA-MM-DD`, sin cuerpo. El intervalo incluye ambos días completos en la zona horaria de la aplicación y requiere una cuenta activa con token. Devuelve `200`, `400` por fecha inválida o rango invertido, `401` sin token válido y `403` si la cuenta está desactivada.
+
+`movimientos` cuenta los registros por tipo dentro del periodo. `cantidades_por_producto` suma las cantidades ya convertidas por producto, unidad base y tipo. Identifica la unidad mediante `unidad_id` y su abreviatura. Las salidas se reportan como cantidades positivas y los ajustes conservan su signo. El historial conserva productos desactivados. `existencias` contiene los saldos actuales de los productos activos, incluso los que no tuvieron movimientos en el periodo. `productos_en_minimo` contiene los IDs activos cuyo saldo es igual o menor que su `stock_min`.
+
+```json
+{
+  "success": true,
+  "data": {
+    "periodo": {"fecha_inicio":"2026-12-01","fecha_fin":"2026-12-02"},
+    "movimientos": {"entradas":2,"salidas":0,"ajustes":0},
+    "cantidades_por_producto": [
+      {"producto_id":1,"coding":"TORN-003","producto":"Tornillo","unidad_id":1,"unidad":"pz","tipo":"entrada","movimientos":2,"cantidad_base":"10.00"}
+    ],
+    "existencias": [
+      {"id":1,"nombre":"Tornillo","descripcion":null,"coding":"TORN-003","categoria_id":1,"categoria":"Ferretería","unidad_id":1,"unidad":"pz","activo":true,"stock_min":10,"saldo_actual":"10.00","created_at":"2026-12-01 09:00:00"}
+    ],
+    "productos_en_minimo": [1]
+  },
+  "message": "Reporte de inventario."
+}
+```
+
+Las cantidades históricas provienen de `movimientos.cantidad_base`. Cada movimiento nuevo registra la unidad base vigente. La actualización de un producto con movimientos registrados rechaza cambios de unidad base con HTTP `400` y `data.errors.unidad`, incluso si el saldo es cero. Se permite cambiarla antes del primer movimiento y editar los demás campos después. Si una modificación externa deja la unidad actual distinta a la del último movimiento, el registro de nuevas operaciones se rechaza con `400` hasta corregir esa inconsistencia. La migración asigna a los movimientos anteriores la unidad que tiene el producto al aplicarla, ya que el esquema previo solo guardaba la unidad en el catálogo.
 
 ## Avance fuera de main
 
