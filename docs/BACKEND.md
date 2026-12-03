@@ -126,6 +126,32 @@ La relación entre usuarios y roles se almacena en `usuarios.rol_id`. El seeder 
 
 La API protege los permisos en servidor y revoca los tokens al cambiar el rol o desactivar a una persona. Tampoco permite desactivar o degradar al último administrador activo.
 
+## Reporte de inventario por periodo (RF-14)
+
+`GET /api/reportes/inventario?fecha_inicio=2026-12-01&fecha_fin=2026-12-02` recibe dos fechas obligatorias con formato `AAAA-MM-DD`, sin cuerpo. El intervalo incluye ambos días completos en la zona horaria de la aplicación y requiere una cuenta activa con token. Devuelve `200`, `400` por fecha inválida o rango invertido, `401` sin token válido y `403` si la cuenta está desactivada.
+
+`movimientos` cuenta los registros por tipo dentro del periodo. `cantidades_por_producto` suma las cantidades ya convertidas por producto, unidad base y tipo. Identifica la unidad mediante `unidad_id` y su abreviatura. Las salidas se reportan como cantidades positivas y los ajustes conservan su signo. El historial conserva productos desactivados. `existencias` contiene los saldos actuales de los productos activos, incluso los que no tuvieron movimientos en el periodo. `productos_en_minimo` contiene los IDs activos cuyo saldo es igual o menor que su `stock_min`.
+
+```json
+{
+  "success": true,
+  "data": {
+    "periodo": {"fecha_inicio":"2026-12-01","fecha_fin":"2026-12-02"},
+    "movimientos": {"entradas":2,"salidas":0,"ajustes":0},
+    "cantidades_por_producto": [
+      {"producto_id":1,"coding":"TORN-003","producto":"Tornillo","unidad_id":1,"unidad":"pz","tipo":"entrada","movimientos":2,"cantidad_base":"10.00"}
+    ],
+    "existencias": [
+      {"id":1,"nombre":"Tornillo","descripcion":null,"coding":"TORN-003","categoria_id":1,"categoria":"Ferretería","unidad_id":1,"unidad":"pz","activo":true,"stock_min":10,"saldo_actual":"10.00","created_at":"2026-12-01 09:00:00"}
+    ],
+    "productos_en_minimo": [1]
+  },
+  "message": "Reporte de inventario."
+}
+```
+
+Las cantidades históricas provienen de `movimientos.cantidad_base`. Cada movimiento nuevo registra la unidad base vigente. La migración asigna a los movimientos anteriores la unidad que tiene el producto al aplicarla, ya que el esquema previo solo guardaba la unidad en el catálogo.
+
 ## Avance fuera de main
 
 | Módulo | Estado al corte |

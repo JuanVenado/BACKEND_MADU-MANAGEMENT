@@ -60,6 +60,7 @@ class RegistrarMovimiento
             }
 
             $datos['cantidad_base'] = $this->decimal($cantidadBase);
+            $datos['unidad_base'] = $producto->unidad;
             $datos['saldo_anterior'] = $this->decimal($saldoAnterior);
             $datos['saldo_posterior'] = $this->decimal($saldoPosterior);
             $datos['usuario'] = $usuarioId;
