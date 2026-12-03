@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ListProductosRequest;
 use App\Http\Requests\StoreProductoPresentacionRequest;
 use App\Http\Requests\StoreProductoRequest;
 use App\Http\Resources\ProductoPresentacionResource;
@@ -17,9 +18,10 @@ class ProductoController extends Controller
 {
     private const array RELACIONES = ['categoriaRel', 'unidadRel', 'ultimoMovimiento', 'proveedores'];
 
-    public function index(): JsonResponse
+    public function index(ListProductosRequest $request): JsonResponse
     {
-        $productos = Producto::with([...self::RELACIONES, 'presentacionesAsignadas.presentacion'])->get();
+        $productos = Producto::with([...self::RELACIONES, 'presentacionesAsignadas.presentacion'])
+            ->filtrarCatalogo($request->validated())->get();
 
         return response()->json([
             'success' => true,

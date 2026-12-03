@@ -125,6 +125,25 @@ Envía el ID de `producto` y el ID de la asociación `producto_presentacion` de 
 
 El servicio multiplica la cantidad por el factor vigente, redondea a dos decimales en unidad base, calcula el nuevo saldo y guarda el movimiento dentro de una transacción. Una salida que dejaría saldo negativo o un movimiento sobre un producto desactivado devuelve `400`. Las asociaciones previas conservan equivalencia 1:1 hasta que se configure otro factor. El historial incluye la cantidad base guardada, ambos saldos, motivo y referencia.
 
+### Filtros de productos y movimientos (RF-11)
+
+`GET /api/productos` y `GET /api/movimientos` admiten los siguientes parámetros de consulta combinables. No requieren cuerpo y conservan la estructura de respuesta de los listados.
+
+| Parámetro | Productos | Movimientos |
+| --- | --- | --- |
+| `q` | Coincidencia parcial en `coding`, nombre o descripción | Búsqueda en el producto del movimiento |
+| `codigo`, `nombre`, `descripcion` | Coincidencia parcial en cada campo indicado | Filtro sobre el producto del movimiento |
+| `categoria_id`, `proveedor_id` | ID existente de la categoría o del proveedor asociado | Filtra por la categoría y las asociaciones actuales del producto |
+| `presentacion_id` | ID del catálogo de presentaciones asignadas al producto | ID de la presentación utilizada en el movimiento |
+| `producto_id`, `tipo` | | ID del producto y tipo `entrada`, `salida` o `ajuste` |
+| `fecha_inicio`, `fecha_fin` | | Fechas opcionales `AAAA-MM-DD` que incluyen ambos días en la zona horaria de la aplicación |
+
+Ejemplo para inventario: `GET /api/movimientos?codigo=TORN&tipo=entrada&fecha_inicio=2026-12-01&fecha_fin=2026-12-02`. Ambos listados requieren un token válido (`401` sin autenticación). Devuelven `200` con `data: []` cuando no hay coincidencias y `400` con `data.errors` cuando un parámetro es inválido. Los recursos de movimiento agregan `producto_id`, `coding`, `unidad_id`, `unidad`, `producto_presentacion_id`, `presentacion_id` y `presentacion` en listados, detalle y alta.
+
+```json
+{"success":true,"data":[],"message":"Lista de movimientos"}
+```
+
 ## Datos y relaciones
 
 | Tablas | Uso |
