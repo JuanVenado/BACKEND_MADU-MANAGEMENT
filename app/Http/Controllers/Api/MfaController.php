@@ -74,7 +74,7 @@ final class MfaController extends Controller
             'codigo' => ['required', 'string', 'regex:/\A[0-9]{6}\z/'],
         ]);
 
-        return $mfa->verify($data['desafio'], $data['codigo']);
+        return $mfa->verify($data['desafio'], $data['codigo'], $request->userAgent());
     }
 
     private function lockUser(Request $request): Usuario

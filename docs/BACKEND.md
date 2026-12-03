@@ -134,7 +134,7 @@ La API protege los permisos en servidor y revoca los tokens al cambiar el rol o 
 | Administración de usuarios y consulta de auditorías (MADU-16 y MADU-17) | CRUD de usuarios y consulta paginada de auditorías con Sanctum y rol administrador activo. La desactivación de una cuenta y los cambios de contraseña o rol revocan sus tokens. |
 | Colección Postman (MADU-20) | En [PR #9](https://github.com/JuanVenado/BACKEND_MADU-MANAGEMENT/pull/9). Incluye prueba rápida, productos y movimientos. |
 
-La expiración de tokens por inactividad y los reportes exportables siguen fuera de la integración implementada. La pantalla de reportes del frontend filtra el historial de movimientos y deriva alertas desde los endpoints existentes de productos y movimientos.
+La pantalla de reportes del frontend filtra el historial de movimientos y deriva alertas desde los endpoints existentes de productos y movimientos.
 
 ## Pruebas
 
@@ -263,3 +263,29 @@ Guarda las claves y tokens en el archivo local del entorno. El archivo versionad
 En `config/recovery.php`, la variable `TWILIO_VERIFY_SERVICE_SID` activa Verify para SMS y llamadas. Copia el identificador `VA...` de la URL que aparece en **Try out Verify** y configura `TWILIO_ACCOUNT_SID` y `TWILIO_AUTH_TOKEN`. Verify entrega un código estándar de seis dígitos al destinatario verificado en Twilio. El correo conserva sus ocho dígitos. Los números remitentes se usan únicamente con el adaptador anterior.
 
 Usa el mismo almacén de caché compartido para la API y el worker. Establece las variables en el entorno de ambos procesos, limpia la caché de configuración y reinícialos. Prueba primero el registro del teléfono en Configuración y después la recuperación sin sesión, con un código nuevo. Completa una operación por número antes de iniciar otra.
+
+## Sesiones de acceso (MADU-29 y RF-17)
+
+Con un token de una cuenta activa, `GET /api/sesiones` lista sus sesiones vigentes. Cada inicio de sesión exitoso emite un token independiente, también tras verificar MFA. Una actividad aceptada por Sanctum actualiza la hora del token que se presentó. La fecha de emisión se usa como última actividad hasta la primera petición autenticada. El dispositivo y el navegador se estiman usando el agente de usuario del inicio de sesión y pueden aparecer como `null` en clientes desconocidos o sesiones anteriores.
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 42,
+      "actual": true,
+      "dispositivo": "Móvil",
+      "navegador": "Safari",
+      "ultima_actividad": "2026-12-02T20:10:00.000000Z",
+      "creada_en": "2026-12-02T20:00:00.000000Z"
+    }
+  ],
+  "message": "Lista de sesiones activas."
+}
+```
+
+- `DELETE /api/sesiones/{id}` revoca una sesión propia con ese ID numérico. Devuelve `200` con `{"success":true,"data":null,"message":"Sesión cerrada."}`. Una sesión ajena o inexistente devuelve `404`. Si se elige la actual, el cliente debe volver al login.
+- `DELETE /api/sesiones/otras` revoca todos los demás tokens de la cuenta y conserva el actual. Devuelve `200` con `data: null`.
+- Las tres rutas se envían sin cuerpo y devuelven `401` con un token ausente, vencido o revocado, y `403` para una cuenta inactiva con token aún válido. Las fechas del listado están en UTC.
+- `API_SESSION_IDLE_MINUTES` controla la inactividad permitida, con valor predeterminado de `30` y mínimo de un minuto. Al llegar al límite el token se revoca cuando vuelve a presentarse. `php artisan sesiones:depurar` puede limpiar los tokens vencidos antes de que el cliente vuelva a utilizarlos. El scheduler de Laravel ejecuta esa limpieza cada hora donde esté configurado.

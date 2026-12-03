@@ -34,7 +34,7 @@ class AuthController extends Controller
                 return $mfa->issue($usuario);
             }
 
-            return LoginSession::issue($usuario);
+            return LoginSession::issue($usuario, $request->userAgent());
         }, 3);
     }
 
@@ -89,7 +89,7 @@ class AuthController extends Controller
             ]);
         }
 
-        if (!$usuario->activo) {
+        if (! $usuario->activo) {
             throw ValidationException::withMessages([
                 $campo => ['El usuario se encuentra inactivo.'],
             ]);
@@ -101,6 +101,7 @@ class AuthController extends Controller
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();
+
         return response()->json(['success' => true, 'data' => null, 'message' => 'Sesion cerrada'], 200);
     }
 }

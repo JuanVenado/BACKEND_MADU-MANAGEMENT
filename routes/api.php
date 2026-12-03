@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\PasswordRecoveryController;
 use App\Http\Controllers\Api\PresentacionController;
 use App\Http\Controllers\Api\ProductoController;
 use App\Http\Controllers\Api\ProveedorController;
+use App\Http\Controllers\Api\SesionController;
 use App\Http\Controllers\Api\UnidadController;
 use App\Http\Controllers\Api\UsuarioController;
 use Illuminate\Http\Request;
@@ -32,6 +33,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::middleware('active')->group(function () {
+        Route::get('/sesiones', [SesionController::class, 'index']);
+        Route::delete('/sesiones/otras', [SesionController::class, 'destroyOthers']);
+        Route::delete('/sesiones/{sesion}', [SesionController::class, 'destroy'])->whereNumber('sesion');
+
         Route::get('/recuperacion/configuracion', [PasswordRecoveryController::class, 'settings']);
         Route::post('/recuperacion/contactos', [PasswordRecoveryController::class, 'startContact'])->middleware('throttle:5,1');
         Route::post('/recuperacion/contactos/confirmar', [PasswordRecoveryController::class, 'confirmContact'])->middleware('throttle:10,1');
