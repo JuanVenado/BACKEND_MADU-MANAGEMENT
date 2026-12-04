@@ -193,3 +193,12 @@ Una vez que la PR tenga la aprobacion requerida (el check de "1 review required"
 - **No puedes aprobar tu propia PR:** GitHub bloquea que el autor de la PR sea quien la apruebe. Siempre se necesita la revision de al menos un companero.
 - **Si te piden cambios:** Si el revisor le da "Request changes", deberas hacer los ajustes en tu rama, hacer push de los nuevos commits, y el revisor debera volver a aprobar.
 - **Conflictos de merge:** Si GitHub te avisa de conflictos en la PR, deberas resolverlos en tu rama local antes de poder hacer el merge.
+
+## Resolución documentada de conflictos
+Desde la rama de trabajo, ejecuta `git fetch origin main` y `git merge origin/main`.
+Usa `git status` para identificar archivos en conflicto, revisa ambos cambios y
+resuelve preservando las reglas de negocio. Ejecuta pruebas, agrega los archivos
+resueltos y confirma el merge. Sube la rama y registra en la PR los archivos
+afectados, decisión y pruebas. Solicita nuevamente revisión; nunca resuelvas
+conflictos descartando cambios ajenos sin revisar. Usa la plantilla automática
+de PR y sus checklists.

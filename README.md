@@ -42,7 +42,7 @@ El sistema sigue una arquitectura cliente-servidor de tres capas:
 
 El sistema prioriza las funcionalidades esenciales bajo criterios de aceptación estrictos:
 
-1. **Autenticación y Seguridad:** Acceso con identificador y contraseña hasheada. El administrador gestiona cuentas con roles registrados; Laravel restringe las operaciones por rol. La expiración de sesiones inactivas permanece pendiente.
+1. **Autenticación y Seguridad:** Acceso con identificador y contraseña hasheada. El administrador gestiona cuentas con roles registrados; Laravel restringe las operaciones por rol. Incluye MFA TOTP, sesiones concurrentes, revocación y expiración por inactividad.
 2. **Catálogos y Productos:** Alta, consulta, edición y desactivación de productos, categorías, unidades de medida y proveedores (evitando duplicados).
 3. **Manejo de Presentaciones:** Equivalencias y conversiones controladas entre unidad base y presentaciones autorizadas (piezas, paquetes, cajas, etc.).
 4. **Control de Movimientos:**
@@ -93,7 +93,9 @@ Este proyecto forma parte de la documentación académica y técnica del program
 
 ## Documentacion
 
-Consulta la [guía del backend y sus APIs](docs/BACKEND.md) y el resto de la [documentación del proyecto](docs/).
+Consulta la [guía del backend y sus APIs](docs/BACKEND.md), la [guía de despliegue](docs/DIGITALOCEAN.md), el [plan y matriz de pruebas](docs/QA.md), el [manual de usuario](docs/MANUAL-USUARIO.md) y el resto de la [documentación del proyecto](docs/).
+
+Validación local: instala dependencias con `composer install`, copia `.env.example` a `.env`, genera la clave mediante `php artisan key:generate` y ejecuta `php artisan test`. PHPUnit usa SQLite en memoria; no apuntes las pruebas a producción.
 
 ## FIGMA
 

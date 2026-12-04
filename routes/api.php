@@ -17,7 +17,7 @@ use App\Http\Controllers\Api\UsuarioController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/mfa/verificar', [MfaController::class, 'verify'])->middleware('throttle:30,1');
 Route::post('/cambiar-password-temporal', [AuthController::class, 'cambiarPasswordTemporal'])
     ->middleware('throttle:5,1');
