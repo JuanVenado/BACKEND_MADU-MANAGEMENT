@@ -34,6 +34,21 @@ class InventarioPermisosApiTest extends TestCase
         $this->assertDatabaseCount('movimientos', 0);
     }
 
+    public function test_catalog_reactivation_requires_an_administrator(): void
+    {
+        $categoria = Categoria::create(['nombre' => 'Bebidas', 'activo' => false]);
+        $ruta = '/api/categorias/'.$categoria->id;
+        $this->patchJson($ruta, ['activo' => true])->assertUnauthorized();
+
+        $rol = Rol::firstOrCreate(['nombre' => 'inventario']);
+        $usuario = Usuario::create(['nombre' => 'inventario', 'password' => 'password', 'rol_id' => $rol->id]);
+        $this->withToken($usuario->createToken('auth_token')->plainTextToken);
+        $this->patchJson($ruta, ['activo' => true])->assertForbidden();
+
+        $this->assertDatabaseHas('categorias', ['id' => $categoria->id, 'activo' => false]);
+        $this->assertDatabaseCount('auditorias', 0);
+    }
+
     public function test_inventory_can_register_entries_but_a_rejected_adjustment_preserves_the_balance(): void
     {
         $rol = Rol::firstOrCreate(['nombre' => 'inventario']);
