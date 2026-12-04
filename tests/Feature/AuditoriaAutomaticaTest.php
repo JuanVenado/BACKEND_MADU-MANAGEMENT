@@ -52,11 +52,45 @@ class AuditoriaAutomaticaTest extends TestCase
     {
         return [
             'producto' => ['productos', ['nombre' => 'Agua', 'coding' => 'AGUA']],
-            'categoría' => ['categorias', ['nombre' => 'Bebidas']],
-            'unidad' => ['unidades', ['nombre' => 'Pieza', 'abreviatura' => 'pz']],
-            'presentación' => ['presentaciones', ['nombre' => 'Caja']],
-            'proveedor' => ['proveedores', ['nombre' => 'Proveedor', 'rfc' => 'XAXX010101000']],
+            ...self::catalogosMaestros(),
         ];
+    }
+
+    public static function catalogosMaestros(): array
+    {
+        return [
+            'categoría' => ['categorias', ['nombre' => 'Bebidas', 'descripcion' => 'Bebidas frías']],
+            'unidad' => ['unidades', ['nombre' => 'Pieza', 'abreviatura' => 'pz']],
+            'presentación' => ['presentaciones', ['nombre' => 'Caja', 'descripcion' => 'Doce piezas']],
+            'proveedor' => ['proveedores', ['nombre' => 'Proveedor', 'rfc' => 'XAXX010101000', 'mail' => 'contacto@example.com']],
+        ];
+    }
+
+    #[DataProvider('catalogosMaestros')]
+    public function test_reactivates_a_disabled_catalog_record_with_a_single_audit_entry(string $catalogo, array $datos): void
+    {
+        $admin = $this->administrador();
+        $listado = '/api/'.$catalogo;
+        $id = $this->postJson($listado, $datos)->assertCreated()->json('data.id');
+        $ruta = $listado.'/'.$id;
+        $this->deleteJson($ruta)->assertOk();
+        $this->getJson($listado)->assertOk()
+            ->assertJsonPath('data.0.id', $id)
+            ->assertJsonPath('data.0.activo', false);
+
+        $this->patchJson($ruta, ['activo' => true])->assertOk()
+            ->assertJsonPath('data.id', $id)
+            ->assertJsonPath('data.activo', true);
+        $this->patchJson($ruta, ['activo' => true])->assertOk();
+
+        $this->assertDatabaseHas($catalogo, ['id' => $id, 'activo' => true] + $datos);
+        $this->assertDatabaseHas('auditorias', [
+            'operacion' => 'modificar',
+            'usuario' => $admin->id,
+            'registro_afectado' => $id,
+            'tabla_afectada' => $catalogo,
+        ]);
+        $this->assertDatabaseCount('auditorias', 3);
     }
 
     public function test_records_role_and_status_changes_without_serializing_credentials(): void
