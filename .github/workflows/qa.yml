@@ -25,3 +25,49 @@ jobs:
           path: |
             coverage.xml
             junit.xml
+  browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: JuanVenado/FRONTED_MADU-MANAGEMENT
+          ref: main
+          path: frontend
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, pdo_sqlite, sqlite3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: composer install --prefer-dist --no-interaction
+      - run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+          php artisan migrate --seed
+          php artisan tinker --execute='\App\Models\Producto::where("coding", "MADU-SEED-001")->update(["nombre" => "<img src=x onerror=window.maduXss=1>"]);'
+          php artisan serve --host=127.0.0.1 --port=8000 > backend-e2e.log 2>&1 &
+      - working-directory: frontend
+        run: |
+          npm ci
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+          npm run dev -- --host 127.0.0.1 --port 5173 > ../frontend-e2e.log 2>&1 &
+      - run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/up && curl -fsS http://127.0.0.1:5173/login >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/up
+          curl -fsS http://127.0.0.1:5173/login >/dev/null
+          node tests/e2e/inventory.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-e2e
+          path: |
+            e2e-inventory.png
+            backend-e2e.log
+            frontend-e2e.log

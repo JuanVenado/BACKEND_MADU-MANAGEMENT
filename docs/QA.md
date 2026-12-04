@@ -72,3 +72,5 @@ PR backend 25: 64 pruebas/752 aserciones SQLite tras correcciones; también regi
 ## Ejecución de la revisión QA
 Backend en PHP WASM/SQLite: 72 pruebas, 816 aserciones, cero fallos; CP22 y CP23 aprobados en suite automatizada. La cobertura PHP queda pendiente de ejecución con Xdebug en el runner nativo; no se atribuye un porcentaje sin medición.
 Frontend: lint y build aprobados; 30 pruebas sin fallos. Cobertura Node de los módulos JS cargados: 92.49% líneas, 85.29% ramas, 82.35% funciones. No incluye componentes JSX no cargados por el runner.
+
+GitHub Actions de la primera revisión: [Backend QA](https://github.com/JuanVenado/BACKEND_MADU-MANAGEMENT/actions/runs/47278587756), 72 pruebas/816 aserciones y 91.34% líneas PHP (1108/1213); artefacto backend-test-results con Clover y JUnit. [Frontend QA](https://github.com/JuanVenado/FRONTED_MADU-MANAGEMENT/actions/runs/47278598179), ejecución satisfactoria. Se añade un job de navegador en ambiente SQLite descartable para CP24, CP25 y CP28; comprobar su ejecución antes de marcarlo aprobado.
