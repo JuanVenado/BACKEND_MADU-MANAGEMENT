@@ -101,6 +101,28 @@ echo $temporal;
 exit
 ```
 
-Entrega la contraseña temporal a la persona autorizada. Mantén fuera de producción el seeder de cuentas de prueba del repositorio.
+Entrega la contraseña temporal a la persona autorizada. Mantén fuera de producción los datos ficticios locales; el seeder de administración inicial se documenta abajo.
 
 Comprueba HTTPS en `/`, una ruta directa de React como `/login` y la salud de Laravel en `/up`. Una vez que cambies la contraseña temporal, valida inicio de sesión, una operación de inventario y la recepción de un código de recuperación real. Comprueba el worker con `systemctl status madu-worker` y consulta los eventos con `journalctl -u madu-worker`.
+
+### Administrador reutilizable para la nube de pruebas
+
+En el archivo compartido `/var/www/madu/shared/.env`, configura
+`MADU_ADMIN_EMAIL=admin-nube@madu.example` y `MADU_ADMIN_PASSWORD` con una
+contraseña aleatoria de al menos 16 caracteres, conservada en un gestor seguro.
+No subas la contraseña al repositorio. Después:
+
+```bash
+cd /var/www/madu/current/backend
+sudo -u madu -H php artisan config:cache
+sudo -u madu -H php artisan db:seed --force
+```
+
+En producción, DatabaseSeeder crea los roles y el administrador inicial, sin
+insertar inventario ficticio. Si la cuenta ya existe, conserva contraseña,
+MFA y sesiones; no eleva privilegios de una cuenta existente. Si se recrea
+la base completa, el administrador vuelve a crearse con los valores
+configurados. `migrate:fresh --seed --force` elimina todas las tablas y sus
+datos, no solo usuarios: úsalo exclusivamente en una base descartable,
+con respaldo si es necesario. El administrador recién creado deberá
+configurar MFA y recuperación nuevamente.

@@ -19,12 +19,19 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            $this->call(AdminCloudSeeder::class);
+
+            return;
+        }
+
         if (! app()->environment(['local', 'testing']) || config('database.default') !== 'sqlite' || config('database.connections.sqlite.url')) {
             throw new RuntimeException('Los datos de prueba requieren una base SQLite local.');
         }
 
         DB::transaction(function (): void {
-            $admin = $this->usuario('admin-prueba', 'administrador');
+            $this->call(AdminLocalSeeder::class);
+            $admin = Usuario::where('correo_institucional', 'admin-prueba@madu.example')->firstOrFail();
             $this->usuario('inventario-prueba', 'inventario');
 
             $categoria = Categoria::firstOrCreate(['nombre' => 'Ferretería de prueba']);
